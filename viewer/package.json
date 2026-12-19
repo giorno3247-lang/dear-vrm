@@ -24,7 +24,9 @@
       "**/*",
       "!cache/**",
       "!settings.json",
-      "vroid-credentials.json"
+      "vroid-credentials.json",
+      "!assets/timer/**",
+      "!debug.log"
     ],
     "win": {
       "target": "nsis",

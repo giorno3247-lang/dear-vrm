@@ -13,6 +13,7 @@ contextBridge.exposeInMainWorld('viewerConfig', {
   onTimerDisplay: (cb) => ipcRenderer.on('timer:display', (_e, d) => cb(d)),
   onTimerNotify: (cb) => ipcRenderer.on('timer:notify', (_e, d) => cb(d)),
   quickMenu: () => ipcRenderer.send('avatar:quick-menu'),
+  logError: (msg) => ipcRenderer.send('log:error', msg),
   moveWindow: (dx, dy) => ipcRenderer.send('window:move-by', dx, dy),
   chat: (messages) => ipcRenderer.invoke('chat:send', messages),
   summarize: (messages) => ipcRenderer.invoke('chat:summarize', messages),

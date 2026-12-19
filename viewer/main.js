@@ -51,6 +51,16 @@ const wavingMotionPath = process.env.WAVING_MOTION_PATH
   || path.join(motionsDir, 'Waving.fbx');
 const bashfulMotionPath = process.env.BASHFUL_MOTION_PATH
   || path.join(motionsDir, 'Bashful.fbx');
+// Startup diagnostics: installed-build failures are otherwise invisible.
+function debugLog(msg) {
+  try {
+    const dir = app.isPackaged ? app.getPath('userData') : __dirname;
+    fs.mkdirSync(dir, { recursive: true });
+    fs.appendFileSync(path.join(dir, 'debug.log'), new Date().toISOString() + ' ' + msg + '\n');
+  } catch {}
+}
+debugLog('start packaged=' + app.isPackaged + ' vrmPath=' + vrmPath + ' exists=' + fs.existsSync(vrmPath) + ' motionsDir=' + motionsDir);
+ipcMain.on('log:error', (_e, msg) => debugLog('renderer: ' + String(msg).slice(0, 500)));
 
 let win = null;
 let settingsWin = null;

@@ -359,7 +359,9 @@ async function init() {
 
 init().catch((err) => {
   console.error(err);
-  setStatus('エラー: ' + err.message);
+  window.viewerConfig?.logError?.('init failed vrm=' + vrmUrl + ' err=' + (err && err.message));
+  statusEl.style.display = 'block';
+  setStatus('エラー: ' + err.message + '（モデルファイルを確認してください）');
 });
 
 window.addEventListener('resize', () => {
