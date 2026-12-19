@@ -68,8 +68,8 @@
   <label>自動検知の動作</label>
   <div class="radio-row" id="game-mode">
     <label><input type="radio" name="gameMode" value="auto"> 自動検知（EXE / VRAM）</label>
-    <label><input type="radio" name="gameMode" value="on"> 強制 ON（手動）</label>
-    <label><input type="radio" name="gameMode" value="off"> 強制 OFF（手動）</label>
+    <label><input type="radio" name="gameMode" value="on"> ゲームモード 強制 ON</label>
+    <label><input type="radio" name="gameMode" value="off"> ゲームモード 強制 OFF</label>
   </div>
   <p class="hint">ゲームモード中はクリック透過になって、LLMをアンロードしてVRAMを空けます。</p>
 
@@ -98,7 +98,7 @@
 </section>
 
 <section>
-  <h2>🦐 キャラ設定</h2>
+  <h2>🐬 キャラ設定</h2>
   <label for="vrm-path">VRMモデルファイル（.vrm）</label>
   <div class="row"><input type="text" id="vrm-path" placeholder="character.vrm" style="flex:1"><button type="button" id="vrm-pick">選ぶ…</button></div>
   <p class="hint">保存後、再起動で反映されます。空欄なら character.vrm を読みます。</p>
@@ -146,22 +146,22 @@
   <div class="check-row">
     <label><input type="checkbox" id="web-search"> 最新情報の質問は検索して要約する</label>
   </div>
-  <p class="hint">ニュース・価格など、最新情報が要る質問だけBing（失敗時はDuckDuckGo）で検索して、答えます。天気はOpen-Meteoの予報データを直接使います。APIキー不要で、外に出るのは検索語だけです。OFFにすると検索せず、最新情報は分からないと答えます。</p>
+  <p class="hint">ONにすると、ニュース・価格など、最新情報が要る質問だけBing（失敗時はDuckDuckGo）で検索して、答えます。天気はOpen-Meteoの予報データを直接使います。APIキー不要で、外に出るのは検索語だけです。OFFにすると検索せず、最新情報は分からないと答えます。</p>
 </section>
 
 <section>
   <h2>👤 アバター表示</h2>
   <div class="check-row">
     <label><input type="checkbox" id="avatar-visible"> 表示する</label>
-    <label><input type="checkbox" id="fureai"> ふれあいモード（右クリック反応）</label>
+    <label><input type="checkbox" id="fureai"> ふれあいモード</label>
     <label><input type="checkbox" id="click-through"> クリック透過</label>
   </div>
   <label>メッセージウィンドウ（吹き出し）の表示位置</label>
   <div class="radio-row">
     <label><input type="radio" name="bubblePosition" value="top"> 上</label>
-    <label><input type="radio" name="bubblePosition" value="bottom"> 下（入力欄の上）</label>
+    <label><input type="radio" name="bubblePosition" value="bottom"> 下</label>
   </div>
-  <p class="hint">ふれあいモードの反応は、左クリック（移動）と競合しないよう右クリックです。</p>
+  <p class="hint">ふれあいモードの反応は、右クリックです。</p>
 </section>
 
 <footer>
