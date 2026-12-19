@@ -302,6 +302,7 @@ setInterval(() => {
   } catch {}
 }, 50);
 ipcMain.handle('settings:get', () => publicSettings());
+function restartApp() { app.relaunch(); app.quit(); }
 ipcMain.handle('settings:save', (_event, patch) => {
   const clean = {};
   if (typeof patch?.model === 'string' && patch.model.trim()) clean.model = patch.model.trim();
@@ -332,7 +333,9 @@ ipcMain.handle('settings:save', (_event, patch) => {
   for (const key of ['avatarVisible', 'clickThrough', 'fureaiMode', 'webSearch', 'chatbarVisible', 'shadow', 'alwaysOnTop', 'muted']) {
     if (typeof patch?.[key] === 'boolean') clean[key] = patch[key];
   }
+  const vrmChanged = typeof clean.vrmPath === 'string' && clean.vrmPath !== settings.vrmPath;
   applySettings(clean);
+  if (vrmChanged) setTimeout(restartApp, 800);
   return publicSettings();
 });
 ipcMain.handle('settings:pick-game-exe', async () => {
@@ -353,8 +356,7 @@ async function pickCharacter() {
   const r = await dialog.showOpenDialog({ title: 'VRMモデルを選ぶ', properties: ['openFile'], filters: [{ name: 'VRM', extensions: ['vrm'] }] });
   if (!r.canceled && r.filePaths[0]) {
     applySettings({ vrmPath: r.filePaths[0], vroidModelId: '' });
-    const { response } = await showDialog({ type: 'info', title: 'VRMモデル変更', message: 'モデルを変更しました。再起動しますか？', buttons: ['再起動する', '後で'], defaultId: 0, cancelId: 1 });
-    if (response === 0) { app.relaunch(); app.quit(); }
+    restartApp();
   }
 }
 
@@ -576,6 +578,7 @@ ipcMain.handle('vroid:use', async (_e, modelId) => {
     fs.mkdirSync(cacheDir, { recursive: true });
     fs.writeFileSync(path.join(cacheDir, 'vroid-' + modelId + '.vrm'), buf);
     applySettings({ vroidModelId: modelId });
+    setTimeout(restartApp, 800);
     return { ok: true };
   } catch (e) { return { ok: false, error: e.message }; }
 });
@@ -600,7 +603,7 @@ ipcMain.on('avatar:quick-menu', async () => {
     },
     { label: '設定画面', click: openSettingsWindow },
     { type: 'separator' },
-    { label: '再起動', click: () => { app.relaunch(); app.quit(); } },
+    { label: '再起動', click: restartApp },
     { label: '終了', click: () => app.quit() },
   ]);
   menu.popup({ window: win });
@@ -1262,7 +1265,7 @@ function rebuildTrayMenu() {
       label: '設定画面',
       click: openSettingsWindow,
     },
-    { label: '再起動', click: () => { app.relaunch(); app.quit(); } },
+    { label: '再起動', click: restartApp },
     { label: '終了', click: () => app.quit() },
     { type: 'separator' },
     { label: 'クレジット', click: openCreditsWindow },

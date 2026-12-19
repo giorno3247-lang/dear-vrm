@@ -186,7 +186,7 @@ async function loadVroidModels() {
         btn.disabled = true;
         status.textContent = 'ダウンロードしています…';
         const u = await window.viewerConfig.vroidUse(m.id);
-        status.textContent = u.ok ? '保存しました。再起動で反映されます。' : u.error;
+        status.textContent = u.ok ? '保存しました。再起動します…' : u.error;
         btn.disabled = false;
       });
       row.append(name, btn);
