@@ -157,11 +157,13 @@ Mixamo等から入手したFBXを、以下のファイル名で置いてくだ�
 
 音声は同梱していません。インストール先の `resources/timer/` フォルダ（開発版ではリポジトリ直下の `timer/`）に、以下のファイル名で置いてください。設定画面の「フォルダ」から開けます。置かなくても吹き出しだけで知らせます。
 
-- `timer-alarm.wav` アラーム
-- `timer-time.wav` タイマー終了
-- `timer-break.wav` ポモドーロの休憩
-- `timer-work.wav` ポモドーロの作業再開
-- `timer-done.wav` ポモドーロ全セット終了
+| ファイル名 | 用途 |
+|---|---|
+| `timer-alarm.wav` | アラーム |
+| `timer-time.wav` | タイマー終了 |
+| `timer-break.wav` | ポモドーロの休憩 |
+| `timer-work.wav` | ポモドーロの作業再開 |
+| `timer-done.wav` | ポモドーロ全セット終了 |
 
 ## 不具合報告・要望
 
