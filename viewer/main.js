@@ -1129,18 +1129,6 @@ function rebuildTrayMenu() {
           label: 'カメラ位置を初期化',
           click: () => { applySettings({ camera: null }); if (win) win.webContents.send('camera:init'); },
         },
-        {
-          label: 'ウィンドウ位置リセット',
-          click: () => {
-            if (!win) return;
-            const { workArea } = screen.getPrimaryDisplay();
-            const { width, height } = winSize();
-            const x = workArea.x + workArea.width - width - 16;
-            const y = workArea.y + workArea.height - height - 16;
-            settings.windowPos = { x, y }; saveSettings();
-            win.setBounds({ x, y, width, height });
-          },
-        },
       ],
     },
     { label: 'VRMモデル変更', click: pickCharacter },
@@ -1152,6 +1140,18 @@ function rebuildTrayMenu() {
         label, type: 'radio', checked: settings.windowSize === value,
         click: () => applySettings({ windowSize: value }),
       })),
+    },
+    {
+      label: 'ウィンドウ位置リセット',
+      click: () => {
+        if (!win) return;
+        const { workArea } = screen.getPrimaryDisplay();
+        const { width, height } = winSize();
+        const x = workArea.x + workArea.width - width - 16;
+        const y = workArea.y + workArea.height - height - 16;
+        settings.windowPos = { x, y }; saveSettings();
+        win.setBounds({ x, y, width, height });
+      },
     },
     { type: 'separator' },
     {
