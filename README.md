@@ -164,8 +164,7 @@ Mixamo等から入手したFBXを、以下のファイル名で置いてくだ�
 | `Hanging.fbx` | ドラッグで持ち上げている間 |
 | `Thinking.fbx` | LLMが考えている間 |
 | `Greeting.fbx` | 挨拶への反応、ふれあい反応（Reaction系が無い場合） |
-| `Bashful.fbx` | ふれあい（左クリック）反応 |
-| `Reaction01.fbx`〜`Reaction10.fbx` | ふれあい反応バリエーション（置いた分だけ順番に再生。ある場合は Greeting/Bashful より優先） |
+| `Reaction01.fbx`〜`Reaction10.fbx` | ふれあい反応バリエーション（置いた分だけ順番に再生。ある場合は Greeting より優先） |
 
 - モーションファイルが無くても起動します（その反応だけ出ません）。
 - モーションファイルは同梱していません。
