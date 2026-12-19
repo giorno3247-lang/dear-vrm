@@ -470,16 +470,19 @@ const chatInput = document.getElementById('chat-input');
 const chatSend = document.getElementById('chat-send');
 const chatHistory = [];
 let bubbleTimer = null;
+function scheduleBubbleFade(ms = 10000) {
+  clearTimeout(bubbleTimer);
+  bubbleTimer = setTimeout(() => {
+    bubbleEl.style.opacity = '0';
+    setTimeout(() => { if (bubbleEl.style.opacity === '0') bubbleEl.style.display = 'none'; }, 1000);
+  }, ms);
+}
 function showBubble(text) {
   bubbleEl.textContent = text;
   bubbleEl.style.display = 'block';
   bubbleEl.style.opacity = '1';
   bubbleEl.scrollTop = bubbleEl.scrollHeight;
-  clearTimeout(bubbleTimer);
-  bubbleTimer = setTimeout(() => {
-    bubbleEl.style.opacity = '0';
-    setTimeout(() => { if (bubbleEl.style.opacity === '0') bubbleEl.style.display = 'none'; }, 1000);
-  }, 10000);
+  scheduleBubbleFade(Math.max(10000, text.length * 250));
 }
 // Irodori TTS: split reply into short sentences, synthesize and play
 // sequentially sentence by sentence (next sentence is synthesized while
@@ -599,6 +602,7 @@ async function speakReply(reply) {
     if (b64) await playWavBase64(b64);
     if (token !== speakToken) return;
   }
+  scheduleBubbleFade(10000);
 }
 for (const el of [bubbleEl, chatForm]) {
   el.addEventListener('pointerdown', (e) => e.stopPropagation());
