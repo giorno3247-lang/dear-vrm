@@ -317,12 +317,12 @@ renderer.setAnimationLoop(() => {
     const head = currentVrm?.humanoid?.getNormalizedBoneNode('head');
     const neck = currentVrm?.humanoid?.getNormalizedBoneNode('neck');
     if (head && pointerInWindow) {
-      const yaw = pointerNdc.x * 0.55, pitch = -pointerNdc.y * 0.35;
+      const yaw = pointerNdc.x * 0.85, pitch = -pointerNdc.y * 0.55;
       head.rotation.y += (yaw - (head.userData.gazeYaw || 0)) * 0.15;
       head.rotation.x += (pitch - (head.userData.gazePitch || 0)) * 0.15;
       head.userData.gazeYaw = (head.userData.gazeYaw || 0) + (yaw - (head.userData.gazeYaw || 0)) * 0.15;
       head.userData.gazePitch = (head.userData.gazePitch || 0) + (pitch - (head.userData.gazePitch || 0)) * 0.15;
-      if (neck) { neck.rotation.y += head.userData.gazeYaw * 0.4; neck.rotation.x += head.userData.gazePitch * 0.4; }
+      if (neck) { neck.rotation.y += head.userData.gazeYaw * 0.6; neck.rotation.x += head.userData.gazePitch * 0.6; }
     }
   } catch {}
   if (currentVrm) {
