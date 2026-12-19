@@ -110,6 +110,9 @@ $('vrm-pick').addEventListener('click', async () => { const f = await window.vie
 $('prompt-reset').addEventListener('click', () => {
   $('system-prompt').value = defaultSystemPrompt;
 });
+$('open-install').addEventListener('click', () => window.viewerConfig.openFolder('install'));
+$('open-motions').addEventListener('click', () => window.viewerConfig.openFolder('motions'));
+$('open-timer').addEventListener('click', () => window.viewerConfig.openFolder('timer'));
 $('reload').addEventListener('click', load);
 $('save').addEventListener('click', async () => {
   const gameMode = document.querySelector('input[name="gameMode"]:checked')?.value || 'auto';

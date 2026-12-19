@@ -47,6 +47,16 @@ Mixamo等から入手したFBXを、以下のファイル名で置いてくだ�
 - 環境変数でも上書きできます: `MOTION_PATH` / `HANGING_MOTION_PATH` / `THINKING_MOTION_PATH` / `WAVING_MOTION_PATH` / `BASHFUL_MOTION_PATH`
 - モーションは同梱していません。Mixamo等から入手してください。
 
+## アラーム・タイマーの音声
+
+音声は同梱していません。インストール先の `resources/timer/` フォルダ（開発版ではリポジトリ直下の `timer/`）に、以下のファイル名で置いてください。設定画面の「フォルダ」から開けます。置かなくても吹き出しだけで知らせます。
+
+- `timer-alarm.wav` アラーム
+- `timer-time.wav` タイマー終了
+- `timer-break.wav` ポモドーロの休憩
+- `timer-work.wav` ポモドーロの作業再開
+- `timer-done.wav` ポモドーロ全セット終了
+
 ## 声（Irodori TTS）について
 
 - 返事の読み上げには、別途 Irodori TTS サーバーが必要です。

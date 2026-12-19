@@ -34,6 +34,15 @@ const repoRoot = app.isPackaged ? app.getPath('userData') : path.resolve(__dirna
 // existing files; updates preserve it (see build/installer.nsh).
 const motionsDir = app.isPackaged ? path.join(process.resourcesPath, 'motions') : path.join(repoRoot, 'motions');
 try { fs.mkdirSync(motionsDir, { recursive: true }); } catch {}
+// Alarm/timer voices are user-supplied too, same idea as motions.
+const timerDir = app.isPackaged ? path.join(process.resourcesPath, 'timer') : path.join(repoRoot, 'timer');
+try { fs.mkdirSync(timerDir, { recursive: true }); } catch {}
+const installDir = app.isPackaged ? path.dirname(process.resourcesPath) : repoRoot;
+ipcMain.handle('settings:open-folder', async (_e, kind) => {
+  const dir = kind === 'motions' ? motionsDir : kind === 'timer' ? timerDir : installDir;
+  try { fs.mkdirSync(dir, { recursive: true }); } catch {}
+  return shell.openPath(dir);
+});
 const defaultVrm = process.platform === 'win32'
   ? 'character.vrm'
   : path.join(repoRoot, 'model.vrm');
@@ -410,7 +419,7 @@ ipcMain.handle('timer:start', (_e, payload) => { startTimerState(payload || {});
 ipcMain.handle('timer:voice', async (_e, name) => {
   if (!['time', 'break', 'work', 'done', 'alarm'].includes(name)) return null;
   try {
-    return (await fs.promises.readFile(path.join(__dirname, 'assets', 'timer', `timer-${name}.wav`))).toString('base64');
+    return (await fs.promises.readFile(path.join(timerDir, `timer-${name}.wav`))).toString('base64');
   } catch { return null; }
 });
 
