@@ -20,6 +20,11 @@ document.getElementById('cancel').addEventListener('click', () => window.close()
 document.getElementById('start').addEventListener('click', async () => {
   const payload = { kind, gameMode: document.getElementById('game-mode').checked };
   if (kind === 'alarm') payload.time = document.getElementById('alarm-hour').value + ':' + document.getElementById('alarm-minute').value;
+  if (kind === 'pomodoro') {
+    payload.work = Math.max(1, Number(document.getElementById('pomo-work').value) || 25);
+    payload.breakMin = Math.max(1, Number(document.getElementById('pomo-break').value) || 5);
+    payload.sets = Math.max(1, Number(document.getElementById('pomo-sets').value) || 4);
+  }
   if (kind === 'timer') payload.minutes = Math.max(1, Number(document.getElementById('timer-min').value) || 5);
   await window.viewerConfig.startTimer(payload);
   window.close();

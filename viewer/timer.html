@@ -34,7 +34,12 @@
   <input type="number" id="timer-min" value="5" min="1" max="999">
 </div>
 <div id="pomodoro-field">
-  <p>25分作業 + 5分休憩 × 4セット</p>
+  <label for="pomo-work">作業（分）</label>
+  <input type="number" id="pomo-work" value="25" min="1" max="999">
+  <label for="pomo-break">休憩（分）</label>
+  <input type="number" id="pomo-break" value="5" min="1" max="999">
+  <label for="pomo-sets">セット数</label>
+  <input type="number" id="pomo-sets" value="4" min="1" max="99">
   <p class="hint">作業が終わると休憩、休憩が終わると次の作業をお知らせします。</p>
 </div>
 <label class="check"><input type="checkbox" id="game-mode"> ゲームモード中も有効にする</label>

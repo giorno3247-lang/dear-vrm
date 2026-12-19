@@ -334,12 +334,12 @@ function timerFire() {
   if (timerState.phase === 'work') {
     if (timerState.set >= timerState.totalSets) { timerState = null; notifyTimer('お疲れさまでした！全部終わりましたよ。', 'done'); sendTimerDisplay(); return; }
     timerState.phase = 'break';
-    timerState.endsAt = Date.now() + 5 * 60 * 1000;
+    timerState.endsAt = Date.now() + timerState.breakMin * 60 * 1000;
     notifyTimer('休憩の時間です。ゆっくりしてくださいね。', 'break');
   } else {
     timerState.set += 1;
     timerState.phase = 'work';
-    timerState.endsAt = Date.now() + 25 * 60 * 1000;
+    timerState.endsAt = Date.now() + timerState.work * 60 * 1000;
     notifyTimer('作業を再開しましょう！', 'work');
   }
   sendTimerDisplay();
@@ -357,8 +357,11 @@ function startTimerState(payload) {
     timerState = { kind: 'timer', endsAt: Date.now() + min * 60 * 1000, gameMode: !!payload.gameMode };
     notifyTimer(`タイマーを ${min}分で開始しました。`, null);
   } else {
-    timerState = { kind: 'pomodoro', phase: 'work', set: 1, totalSets: 4, endsAt: Date.now() + 25 * 60 * 1000, gameMode: !!payload.gameMode };
-    notifyTimer('ポモドーロを開始しました。25分作業です。', null);
+    const work = Math.max(1, Number(payload.work) || 25);
+    const breakMin = Math.max(1, Number(payload.breakMin) || 5);
+    const sets = Math.max(1, Number(payload.sets) || 4);
+    timerState = { kind: 'pomodoro', phase: 'work', set: 1, totalSets: sets, work, breakMin, endsAt: Date.now() + work * 60 * 1000, gameMode: !!payload.gameMode };
+    notifyTimer(`ポモドーロを開始しました。${work}分作業です。`, null);
   }
   ensureTick();
   sendTimerDisplay();
@@ -366,7 +369,7 @@ function startTimerState(payload) {
 function openTimerWindow(kind) {
   if (timerWin && !timerWin.isDestroyed()) { timerWin.focus(); return; }
   timerWin = new BrowserWindow({
-    width: 360, height: 380, resizable: false, autoHideMenuBar: true, alwaysOnTop: true,
+    width: 360, height: kind === 'pomodoro' ? 560 : 380, resizable: false, autoHideMenuBar: true, alwaysOnTop: true,
     icon: appIcon(), title: 'アラーム・タイマー',
     webPreferences: { nodeIntegration: false, contextIsolation: true, preload: path.join(__dirname, 'preload.js') },
   });
