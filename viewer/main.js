@@ -78,6 +78,7 @@ const DEFAULT_SETTINGS = {
   camera: null,
   chatbarVisible: true,
   brightness: 1.2,
+  windowSize: 'medium',
   ttsEnabled: true,
   ttsUrl: 'http://127.0.0.1:8088',
   ttsVoice: 'ref',
@@ -123,6 +124,13 @@ function applySettings(patch) {
   settings = { ...settings, ...patch };
   saveSettings();
   if (win) {
+    if (patch.windowSize) {
+      const { width, height } = winSize();
+      const b = win.getBounds();
+      win.setMinimumSize(width, height); win.setMaximumSize(width, height);
+      // Keep bottom-right corner anchored so she stays in place.
+      win.setBounds({ x: b.x + b.width - width, y: b.y + b.height - height, width, height });
+    }
     win.setIgnoreMouseEvents(settings.clickThrough || gameModeActive, { forward: true });
     if (settings.avatarVisible) { if (!win.isVisible()) win.show(); }
     else if (win.isVisible()) win.hide();
@@ -256,12 +264,13 @@ ipcMain.handle('settings:pick-vrm', async () => {
   const r = await dialog.showOpenDialog({ title: 'VRMモデルを選ぶ', properties: ['openFile'], filters: [{ name: 'VRM', extensions: ['vrm'] }] });
   return r.canceled || !r.filePaths[0] ? null : r.filePaths[0];
 });
+async function pickCharacter() {
+  const r = await dialog.showOpenDialog({ title: 'VRMモデルを選ぶ', properties: ['openFile'], filters: [{ name: 'VRM', extensions: ['vrm'] }] });
+  if (!r.canceled && r.filePaths[0]) applySettings({ vrmPath: r.filePaths[0] });
+}
 ipcMain.on('avatar:quick-menu', async () => {
   const menu = Menu.buildFromTemplate([
-    { label: 'キャラ変更', click: async () => {
-      const r = await dialog.showOpenDialog({ title: 'VRMモデルを選ぶ', properties: ['openFile'], filters: [{ name: 'VRM', extensions: ['vrm'] }] });
-      if (!r.canceled && r.filePaths[0]) { settings.vrmPath = r.filePaths[0]; saveSettings(); }
-    } },
+    { label: 'キャラ変更', click: pickCharacter },
     { label: '設定画面', click: openSettingsWindow },
     { type: 'separator' },
     { label: '終了', click: () => app.quit() },
@@ -644,12 +653,18 @@ ipcMain.handle('stt:transcribe', async (_event, base64, mimeType) => {
 // so it grows (or shrinks) a little each time and compounds while
 // dragging. Always set the full bounds (position AND size) and snap
 // the size back whenever anything changes it.
-const WIN_WIDTH = 420;
-const WIN_HEIGHT = 640;
+const WINDOW_SIZES = {
+  small: { width: 315, height: 480 },
+  medium: { width: 420, height: 640 },
+  large: { width: 525, height: 800 },
+  xlarge: { width: 630, height: 960 },
+};
+function winSize() { return WINDOW_SIZES[settings.windowSize] || WINDOW_SIZES.medium; }
 let enforcingSize = false;
 function enforceWindowSize() {
   if (!win || enforcingSize) return;
   const bounds = win.getBounds();
+  const { width: WIN_WIDTH, height: WIN_HEIGHT } = winSize();
   if (bounds.width === WIN_WIDTH && bounds.height === WIN_HEIGHT) return;
   enforcingSize = true;
   try {
@@ -661,6 +676,7 @@ function enforceWindowSize() {
 
 ipcMain.on('window:move-by', (_event, dx, dy) => {
   if (!win || !Number.isFinite(dx) || !Number.isFinite(dy)) return;
+  const { width: WIN_WIDTH, height: WIN_HEIGHT } = winSize();
   const bounds = win.getBounds();
   win.setBounds({
     x: Math.round(bounds.x + dx),
@@ -672,15 +688,14 @@ ipcMain.on('window:move-by', (_event, dx, dy) => {
 
 function createWindow() {
   const { workArea } = screen.getPrimaryDisplay();
-  const width = WIN_WIDTH;
-  const height = WIN_HEIGHT;
+  const { width, height } = winSize();
   win = new BrowserWindow({
     width,
     height,
-    minWidth: WIN_WIDTH,
-    maxWidth: WIN_WIDTH,
-    minHeight: WIN_HEIGHT,
-    maxHeight: WIN_HEIGHT,
+    minWidth: width,
+    maxWidth: width,
+    minHeight: height,
+    maxHeight: height,
     useContentSize: true,
     x: workArea.x + workArea.width - width - 16,
     y: workArea.y + workArea.height - height - 16,
@@ -824,7 +839,7 @@ function rebuildTrayMenu() {
           click: (item) => applySettings({ avatarVisible: item.checked }),
         },
         {
-          label: 'ふれあいモード（右クリック反応）',
+          label: 'ふれあいモード（左クリック反応）',
           type: 'checkbox',
           checked: settings.fureaiMode,
           click: (item) => applySettings({ fureaiMode: item.checked }),
@@ -849,6 +864,16 @@ function rebuildTrayMenu() {
           click: () => { applySettings({ camera: null }); if (win) win.webContents.send('camera:init'); },
         },
       ],
+    },
+    { label: 'キャラ変更', click: pickCharacter },
+    {
+      label: 'ウィンドウサイズ',
+      submenu: [
+        ['極大', 'xlarge'], ['大', 'large'], ['中', 'medium'], ['小', 'small'],
+      ].map(([label, value]) => ({
+        label, type: 'radio', checked: settings.windowSize === value,
+        click: () => applySettings({ windowSize: value }),
+      })),
     },
     { type: 'separator' },
     {
