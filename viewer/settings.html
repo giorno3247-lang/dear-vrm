@@ -71,7 +71,6 @@
     <label><input type="radio" name="gameMode" value="on"> ゲームモード 強制 ON</label>
     <label><input type="radio" name="gameMode" value="off"> ゲームモード 強制 OFF</label>
   </div>
-  <p class="hint">ゲームモード中はクリック透過になって、LLMをアンロードしてVRAMを空けます。</p>
 
   <label>登録ゲーム（EXE監視）</label>
   <ul id="game-list"></ul>
@@ -82,7 +81,6 @@
     <button type="button" id="game-add">追加</button>
     <button type="button" id="game-pick">EXEを選ぶ…</button>
   </div>
-  <p class="hint">登録したEXEが起動して5秒でゲームモードON、終了して30秒でOFFに戻ります。</p>
 
   <div class="row">
     <div>
@@ -142,7 +140,7 @@
   <h2>🌦 天気</h2>
   <label for="weather-place">天気のデフォルト地域</label>
   <input type="text" id="weather-place" placeholder="例: 東京都">
-  <p class="hint">「明日の天気は？」のように地域を言わなかったときに使う地域です。「大阪市の天気」のように言えばそちらを優先します。</p>
+  <p class="hint">「明日の天気は？」のように地域を言わなかったときに使う地域です。</p>
 </section>
 
 <section>
@@ -173,7 +171,6 @@
   <label for="font-path">フォントファイル（.ttf / .otf）</label>
   <div class="row"><input type="text" id="font-path" placeholder="Zen Maru Gothic（同梱）" style="flex:1"><button type="button" id="font-pick">選ぶ…</button></div>
   <p class="hint">空欄なら同梱の Zen Maru Gothic を使います。保存するとすぐ反映されます。</p>
-  <p class="hint">ふれあいモードの反応は、左クリックです。右クリックでクイックメニューが開きます。</p>
 </section>
 
 <section id="vroid-section">
@@ -204,7 +201,7 @@
     <button type="button" id="open-timer">アラーム音声フォルダを開く</button>
     <button type="button" id="save-log">ログファイルを保存</button>
   </div>
-  <p class="hint">モーションFBXは motions フォルダへ、アラーム・タイマーの音声は timer フォルダへ置いてください。音声のファイル名は timer-alarm.wav / timer-time.wav / timer-break.wav / timer-work.wav / timer-done.wav です。置かなくても、吹き出しだけで知らせます。</p>
+  <p class="hint">モーションFBXは motions フォルダへ、アラーム・タイマーの音声は timer フォルダへ置いてください。置かなくても、吹き出しだけで知らせます。</p>
 </section>
 
 <footer>
