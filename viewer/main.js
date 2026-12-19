@@ -1221,7 +1221,16 @@ async function checkForUpdate(manual) {
       detail: `現在のバージョンは v${current} です。ダウンロードページを開きますか？`,
       buttons: ['開く', '後で'], defaultId: 0, cancelId: 1,
     });
-    if (response === 0) shell.openExternal(data.html_url);
+    if (response === 0) {
+      const asset = (data.assets || []).find((a) => a.name.endsWith('.exe'));
+      if (!asset) { shell.openExternal(data.html_url); return; }
+      const dl = await fetch(asset.browser_download_url);
+      const buf = Buffer.from(await dl.arrayBuffer());
+      const tmp = path.join(app.getPath('temp'), asset.name);
+      fs.writeFileSync(tmp, buf);
+      shell.openPath(tmp);
+      app.quit();
+    }
   } catch {}
 }
 
