@@ -45,7 +45,7 @@ Mixamo等から入手したFBXを、以下のファイル名で置いてくだ�
 | `Idle02.fbx`〜`Idle10.fbx` | 待機バリエーション（置いた分だけ、時々ランダムに再生） |
 | `Hanging.fbx`（旧名 `Hanging Idle.fbx` も可） | ドラッグで持ち上げている間 |
 | `Thinking.fbx` | LLMが考えている間 |
-| `Greeting.fbx`（旧名 `Waving.fbx` も可） | ふれあい（左クリック）反応 |
+| `Greeting.fbx`（旧名 `Waving.fbx` も可） | 挨拶への反応、ふれあい反応（Reaction系が無い場合） |
 | `Bashful.fbx` | ふれあい（左クリック）反応 |
 | `Reaction01.fbx`〜`Reaction10.fbx` | ふれあい反応バリエーション（置いた分だけ順番に再生。ある場合は Greeting/Bashful より優先） |
 
