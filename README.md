@@ -8,6 +8,3 @@
 - LLM: Ollama（既定 gemma3:4b）、モデル・temperature・num_ctx 変更可
 - 音声: Irodori TTS（任意）、Whisper 音声入力（任意）
 - ゲームモード自動検知、トレイメニュー、ふれあい（右クリック反応）
-
-元はイカ娘専用版 local-vrm-conversation-agent のフォークです。
-モーションは Mixamo 由来のため、公開する場合は motions/ を差し替えてください。
