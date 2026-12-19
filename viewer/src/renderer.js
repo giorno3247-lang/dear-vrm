@@ -155,6 +155,20 @@ const FUREAI_LINES = [
   'あなた、暇なんですか？',
 ];
 let fureaiIndex = 0;
+// No idle motion: lower the arms from T-pose so an empty motions
+// folder still looks like a person standing there.
+function applyFallbackPose(vrm) {
+  try {
+    const l = vrm.humanoid?.getNormalizedBoneNode('leftUpperArm');
+    const r = vrm.humanoid?.getNormalizedBoneNode('rightUpperArm');
+    const le = vrm.humanoid?.getNormalizedBoneNode('leftLowerArm');
+    const re = vrm.humanoid?.getNormalizedBoneNode('rightLowerArm');
+    if (l) l.rotation.z = -1.25;
+    if (r) r.rotation.z = 1.25;
+    if (le) le.rotation.z = -0.15;
+    if (re) re.rotation.z = 0.15;
+  } catch {}
+}
 function playReaction() {
   const actions = reactionActions.length ? reactionActions : [wavingAction, bashfulAction].filter(Boolean);
   if (actions.length) {
@@ -366,6 +380,7 @@ async function init() {
     }
     updateMotion();
     statusEl.style.display = 'none';
+    if (!idleAction) applyFallbackPose(vrm);
     window.viewerConfig?.logError?.('init done idle=' + !!idleAction);
   }
 }
@@ -434,7 +449,14 @@ renderer.setAnimationLoop(() => {
       head.rotation.x += (pitch - (head.userData.gazePitch || 0)) * 0.15;
       head.userData.gazeYaw = (head.userData.gazeYaw || 0) + (yaw - (head.userData.gazeYaw || 0)) * 0.15;
       head.userData.gazePitch = (head.userData.gazePitch || 0) + (pitch - (head.userData.gazePitch || 0)) * 0.15;
-      if (neck) { neck.rotation.y += head.userData.gazeYaw * 0.6; neck.rotation.x += head.userData.gazePitch * 0.6; }
+      if (neck) {
+        // Delta form like the head: adding the full gaze every frame
+        // spins the neck forever when no motion resets it each frame.
+        neck.rotation.y += (head.userData.gazeYaw * 0.6 - (neck.userData.gazeYaw || 0)) * 0.15;
+        neck.rotation.x += (head.userData.gazePitch * 0.6 - (neck.userData.gazePitch || 0)) * 0.15;
+        neck.userData.gazeYaw = (neck.userData.gazeYaw || 0) + (head.userData.gazeYaw * 0.6 - (neck.userData.gazeYaw || 0)) * 0.15;
+        neck.userData.gazePitch = (neck.userData.gazePitch || 0) + (head.userData.gazePitch * 0.6 - (neck.userData.gazePitch || 0)) * 0.15;
+      }
     }
   } catch {}
   if (currentVrm) {
