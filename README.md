@@ -43,7 +43,7 @@ Mixamo等から入手したFBXを、以下のファイル名で置いてくだ�
 |---|---|
 | `Idle01.fbx` | 待機モーション（基本、常時ループ。無い場合は `Idle.fbx`） |
 | `Idle02.fbx`〜`Idle10.fbx` | 待機バリエーション（置いた分だけ、時々ランダムに再生） |
-| `Hanging Idle.fbx` | ドラッグで持ち上げている間 |
+| `Hanging.fbx`（旧名 `Hanging Idle.fbx` も可） | ドラッグで持ち上げている間 |
 | `Thinking.fbx` | LLMが考えている間 |
 | `Waving.fbx` | ふれあい（左クリック）反応 |
 | `Bashful.fbx` | ふれあい（左クリック）反応 |
