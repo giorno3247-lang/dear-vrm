@@ -1256,6 +1256,12 @@ app.whenReady().then(() => {
   startGamePolling();
   updateGameMode();
   checkForUpdate();
+  (async () => {
+    try { await fetch('http://127.0.0.1:11434/api/tags'); } catch {
+      try { require('child_process').spawn('ollama', ['serve'], { detached: true, stdio: 'ignore', windowsHide: true }).unref(); } catch {}
+    }
+    try { await fetch((settings.ttsUrl || 'http://127.0.0.1:8088') + '/v1/models'); } catch {}
+  })();
 });
 // Tray app: closing the settings window must not quit; 終了 is in the tray.
 app.on('window-all-closed', () => {});
