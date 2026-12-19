@@ -1261,7 +1261,11 @@ app.whenReady().then(() => {
       const { response } = await dialog.showMessageBox({ type: 'info', title: 'Ollama', message: 'Ollamaが起動していません。起動しますか？', buttons: ['起動する', 'しない'], defaultId: 0, cancelId: 1 });
       if (response === 0) { try { require('child_process').spawn('ollama', ['serve'], { detached: true, stdio: 'ignore', windowsHide: true }).unref(); } catch {} }
     }
-    try { await fetch((settings.ttsUrl || 'http://127.0.0.1:8088') + '/v1/models'); } catch {}
+    if (settings.ttsEnabled !== false) {
+      try { await fetch((settings.ttsUrl || 'http://127.0.0.1:8088') + '/v1/models'); } catch {
+        await dialog.showMessageBox({ type: 'info', title: 'Irodori TTS', message: 'Irodori TTSが起動していません。必要に応じて起動してください。', buttons: ['OK'] });
+      }
+    }
   })();
 });
 // Tray app: closing the settings window must not quit; 終了 is in the tray.
