@@ -97,8 +97,8 @@ Mixamo等から入手したFBXを、以下のファイル名で置いてくだ�
 
 - 会話には Ollama が必要です（既定モデル gemma3:4b、設定画面で変更できます）。
 - Ollama が入っていない／起動していない場合でも、VRMの表示やモーションは動作します。
-- 起動ダイアログから起動できるのは、Ollama が既定の場所（`%LOCALAPPDATA%\Programs\Ollama` または `C:\Program Files\Ollama`）にある場合です。
 - その状態で話しかけると「Ollamaにつながりませんでした。起動してるか確かめてくれませんか？」と表示されます。
+- 起動ダイアログから起動できるのは、Ollama が既定の場所（`%LOCALAPPDATA%\Programs\Ollama` または `C:\Program Files\Ollama`）にある場合です。
 
 ## VRMモデルの変更について
 
