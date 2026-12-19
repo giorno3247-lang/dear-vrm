@@ -113,6 +113,12 @@ $('prompt-reset').addEventListener('click', () => {
 $('open-install').addEventListener('click', () => window.viewerConfig.openFolder('install'));
 $('open-motions').addEventListener('click', () => window.viewerConfig.openFolder('motions'));
 $('open-timer').addEventListener('click', () => window.viewerConfig.openFolder('timer'));
+$('save-log').addEventListener('click', async () => {
+  try {
+    const f = await window.viewerConfig.saveLog();
+    if (f) $('save-status').textContent = 'ログを保存しました: ' + f;
+  } catch (e) { $('save-status').textContent = 'ログの保存に失敗しました: ' + e.message; }
+});
 $('reload').addEventListener('click', load);
 $('save').addEventListener('click', async () => {
   const gameMode = document.querySelector('input[name="gameMode"]:checked')?.value || 'auto';

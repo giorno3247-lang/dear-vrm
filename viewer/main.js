@@ -40,6 +40,17 @@ try { fs.mkdirSync(motionsDir, { recursive: true }); } catch {}
 const timerDir = app.isPackaged ? path.join(process.resourcesPath, 'timer') : path.join(repoRoot, 'timer');
 try { fs.mkdirSync(timerDir, { recursive: true }); } catch {}
 const installDir = app.isPackaged ? path.dirname(process.resourcesPath) : repoRoot;
+ipcMain.handle('settings:save-log', async () => {
+  const src = path.join(app.isPackaged ? app.getPath('userData') : __dirname, 'debug.log');
+  const { canceled, filePath } = await dialog.showSaveDialog({
+    title: 'ログファイルを保存',
+    defaultPath: 'debug.log',
+    filters: [{ name: 'ログファイル', extensions: ['log', 'txt'] }],
+  });
+  if (canceled || !filePath) return null;
+  await fs.promises.copyFile(src, filePath);
+  return filePath;
+});
 ipcMain.handle('settings:open-folder', async (_e, kind) => {
   const dir = kind === 'motions' ? motionsDir : kind === 'timer' ? timerDir : installDir;
   try { fs.mkdirSync(dir, { recursive: true }); } catch {}
