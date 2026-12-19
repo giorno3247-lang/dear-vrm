@@ -176,6 +176,26 @@
   <p class="hint">ふれあいモードの反応は、左クリックです。右クリックでクイックメニューが開きます。</p>
 </section>
 
+<section>
+  <h2>🌐 VRoid Hub連携</h2>
+  <p class="hint">VRoid Hubで開発者登録し、連携アプリを作成してください。リダイレクトURIには http://127.0.0.1:53121/callback を登録してください。</p>
+  <label for="vroid-client-id">Client ID（アプリケーションID）</label>
+  <input type="text" id="vroid-client-id" autocomplete="off">
+  <label for="vroid-client-secret">Client Secret</label>
+  <input type="password" id="vroid-client-secret" autocomplete="off">
+  <div class="row" style="margin-top:12px">
+    <button type="button" id="vroid-login">VRoid Hubにログイン</button>
+    <button type="button" id="vroid-logout">ログアウト</button>
+    <button type="button" id="vroid-reload">モデル一覧を読み直す</button>
+  </div>
+  <p class="hint" id="vroid-status"></p>
+  <label>自分のモデル</label>
+  <div id="vroid-mine"></div>
+  <label>いいねしたモデル</label>
+  <div id="vroid-hearts"></div>
+  <p class="hint">モデルを選ぶとダウンロードして保存し、再起動で反映されます。使えるのは自分のモデルと、作者がダウンロードを許可したモデルです。</p>
+</section>
+
 <footer>
   <span id="save-status"></span>
   <button type="button" id="reload">読み直す</button>

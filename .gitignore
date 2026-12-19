@@ -9,3 +9,4 @@ dist/
 viewer/viewer-config.json
 viewer/settings.json
 !viewer/assets/fureai/*.wav
+viewer/cache/

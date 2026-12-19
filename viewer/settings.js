@@ -72,6 +72,9 @@ async function load() {
   $('always-on-top').checked = s.alwaysOnTop !== false;
   $('muted').checked = !!s.muted;
   $('font-path').value = s.fontPath || '';
+  $('vroid-client-id').value = s.vroidClientId || '';
+  $('vroid-client-secret').value = s.vroidClientSecret || '';
+  $('vroid-status').textContent = s.vroidConnected ? 'ログイン済みです。' : '未ログインです。';
   $('web-search').checked = s.webSearch !== false;
   document.querySelectorAll('input[name="bubblePosition"]').forEach((radio) => {
     radio.checked = radio.value === (s.bubblePosition || 'top');
@@ -132,6 +135,8 @@ $('save').addEventListener('click', async () => {
     alwaysOnTop: $('always-on-top').checked,
     muted: $('muted').checked,
     fontPath: $('font-path').value,
+    vroidClientId: $('vroid-client-id').value,
+    vroidClientSecret: $('vroid-client-secret').value,
     webSearch: $('web-search').checked,
     bubblePosition: document.querySelector('input[name="bubblePosition"]:checked')?.value || 'top',
   });
@@ -140,3 +145,50 @@ $('save').addEventListener('click', async () => {
 });
 
 load();
+
+async function loadVroidModels() {
+  const status = $('vroid-status');
+  status.textContent = 'モデル一覧を読み込んでいます…';
+  const r = await window.viewerConfig.vroidModels();
+  if (!r.ok) { status.textContent = r.error; return; }
+  status.textContent = 'ログイン済みです。';
+  const render = (el, list) => {
+    el.innerHTML = '';
+    if (!list.length) { el.innerHTML = '<p class="hint">ありません</p>'; return; }
+    for (const m of list) {
+      const row = document.createElement('div');
+      row.className = 'row';
+      row.style.marginTop = '6px';
+      const name = document.createElement('span');
+      name.textContent = m.name;
+      name.style.flex = '1';
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = 'このモデルを使う';
+      btn.addEventListener('click', async () => {
+        btn.disabled = true;
+        status.textContent = 'ダウンロードしています…';
+        const u = await window.viewerConfig.vroidUse(m.id);
+        status.textContent = u.ok ? '保存しました。再起動で反映されます。' : u.error;
+        btn.disabled = false;
+      });
+      row.append(name, btn);
+      el.appendChild(row);
+    }
+  };
+  render($('vroid-mine'), r.mine);
+  render($('vroid-hearts'), r.hearts);
+}
+$('vroid-login').addEventListener('click', async () => {
+  $('vroid-status').textContent = 'ブラウザでログインしてください…';
+  const r = await window.viewerConfig.vroidLogin();
+  $('vroid-status').textContent = r.ok ? 'ログインできました。' : r.error;
+  if (r.ok) loadVroidModels();
+});
+$('vroid-logout').addEventListener('click', async () => {
+  await window.viewerConfig.vroidLogout();
+  $('vroid-status').textContent = 'ログアウトしました。';
+  $('vroid-mine').innerHTML = '';
+  $('vroid-hearts').innerHTML = '';
+});
+$('vroid-reload').addEventListener('click', loadVroidModels);

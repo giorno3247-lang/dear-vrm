@@ -1,4 +1,6 @@
-const { app, BrowserWindow, Tray, Menu, nativeImage, screen, ipcMain, session, dialog } = require('electron');
+const { app, BrowserWindow, Tray, Menu, nativeImage, screen, ipcMain, session, dialog, shell, safeStorage } = require('electron');
+const http = require('http');
+const crypto = require('crypto');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -31,7 +33,9 @@ const defaultVrm = process.platform === 'win32'
   ? 'character.vrm'
   : path.join(repoRoot, 'model.vrm');
 let vrmPath = process.env.VRM_PATH || defaultVrm;
-try{const s=JSON.parse(require('fs').readFileSync(path.join(__dirname,'settings.json'),'utf8')); if(s.vrmPath) vrmPath=s.vrmPath;}catch{}
+try{const s=JSON.parse(require('fs').readFileSync(path.join(__dirname,'settings.json'),'utf8'));
+  if(s.vroidModelId){const cache=path.join(__dirname,'cache','vroid-'+s.vroidModelId+'.vrm'); if(fs.existsSync(cache)) vrmPath=cache; else if(s.vrmPath) vrmPath=s.vrmPath;}
+  else if(s.vrmPath) vrmPath=s.vrmPath;}catch{}
 const motionPath = process.env.MOTION_PATH
   || path.join(repoRoot, 'motions', 'Idle.fbx');
 const hangingMotionPath = process.env.HANGING_MOTION_PATH
@@ -84,6 +88,10 @@ const DEFAULT_SETTINGS = {
   muted: false,
   fontPath: '',
   windowPos: null,
+  vroidClientId: '',
+  vroidClientSecret: '',
+  vroidTokenEnc: '',
+  vroidModelId: '',
   ttsEnabled: true,
   ttsUrl: 'http://127.0.0.1:8088',
   ttsVoice: 'ref',
@@ -123,7 +131,8 @@ function saveSettings() {
   } catch (e) { console.error('Failed to save settings:', e); }
 }
 function publicSettings() {
-  return { ...settings, defaultSystemPrompt: DEFAULT_SYSTEM_PROMPT, gameModeActive };
+  const { vroidTokenEnc, ...rest } = settings;
+  return { ...rest, vroidConnected: !!vroidTokenEnc, defaultSystemPrompt: DEFAULT_SYSTEM_PROMPT, gameModeActive };
 }
 function applySettings(patch) {
   settings = { ...settings, ...patch };
@@ -234,6 +243,8 @@ ipcMain.handle('settings:save', (_event, patch) => {
   if (typeof patch?.systemPrompt === 'string') clean.systemPrompt = patch.systemPrompt;
   if (typeof patch?.vrmPath === 'string') clean.vrmPath = patch.vrmPath.trim();
   if (typeof patch?.fontPath === 'string') clean.fontPath = patch.fontPath.trim();
+  if (typeof patch?.vroidClientId === 'string') clean.vroidClientId = patch.vroidClientId.trim();
+  if (typeof patch?.vroidClientSecret === 'string') clean.vroidClientSecret = patch.vroidClientSecret.trim();
   if (patch?.camera === null) clean.camera = null;
   else if (patch?.camera && Number.isFinite(patch.camera.px)) clean.camera = patch.camera;
   if (Number.isFinite(patch?.brightness)) clean.brightness = Math.min(2, Math.max(0.3, patch.brightness));
@@ -273,7 +284,7 @@ ipcMain.handle('settings:pick-vrm', async () => {
 });
 async function pickCharacter() {
   const r = await dialog.showOpenDialog({ title: 'VRMモデルを選ぶ', properties: ['openFile'], filters: [{ name: 'VRM', extensions: ['vrm'] }] });
-  if (!r.canceled && r.filePaths[0]) applySettings({ vrmPath: r.filePaths[0] });
+  if (!r.canceled && r.filePaths[0]) applySettings({ vrmPath: r.filePaths[0], vroidModelId: '' });
 }
 
 // ---- Alarm / timer / pomodoro ----
@@ -383,6 +394,107 @@ ipcMain.handle('timer:voice', async (_e, name) => {
     return (await fs.promises.readFile(path.join(__dirname, 'assets', 'timer', `timer-${name}.wav`))).toString('base64');
   } catch { return null; }
 });
+
+// ---- VRoid Hub ----
+const VROID_REDIRECT = 'http://127.0.0.1:53121/callback';
+function vroidToken() {
+  if (!settings.vroidTokenEnc) return null;
+  try {
+    const buf = Buffer.from(settings.vroidTokenEnc, 'base64');
+    return safeStorage.isEncryptionAvailable() ? safeStorage.decryptString(buf) : buf.toString('utf8');
+  } catch { return null; }
+}
+function saveVroidToken(token) {
+  if (!token) { settings.vroidTokenEnc = ''; }
+  else {
+    const buf = safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(token) : Buffer.from(token, 'utf8');
+    settings.vroidTokenEnc = buf.toString('base64');
+  }
+  saveSettings();
+}
+async function vroidApi(pathname, options = {}) {
+  const token = vroidToken();
+  if (!token) throw new Error('VRoid Hubにログインしていません');
+  const res = await fetch('https://hub.vroid.com' + pathname, {
+    ...options,
+    headers: { 'X-Api-Version': '11', Authorization: 'Bearer ' + token, 'Content-Type': 'application/json', ...(options.headers || {}) },
+  });
+  if (!res.ok) throw new Error('VRoid Hub APIエラー: ' + res.status);
+  return res;
+}
+ipcMain.handle('vroid:login', async () => {
+  const clientId = settings.vroidClientId, clientSecret = settings.vroidClientSecret;
+  if (!clientId || !clientSecret) return { ok: false, error: 'Client IDとClient Secretを入力して保存してください' };
+  const verifier = crypto.randomBytes(48).toString('base64url');
+  const challenge = crypto.createHash('sha256').update(verifier).digest('base64url');
+  const state = crypto.randomBytes(16).toString('hex');
+  const authUrl = 'https://hub.vroid.com/oauth/authorize?' + new URLSearchParams({
+    response_type: 'code', client_id: clientId, redirect_uri: VROID_REDIRECT,
+    scope: 'default', state, code_challenge: challenge, code_challenge_method: 'S256',
+  }).toString();
+  const code = await new Promise((resolve, reject) => {
+    const server = http.createServer((req, res) => {
+      const url = new URL(req.url, 'http://127.0.0.1:53121');
+      if (url.pathname !== '/callback') { res.writeHead(404); res.end(); return; }
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end('<p>ログインできました。このタブを閉じてください。</p>');
+      server.close();
+      if (url.searchParams.get('state') !== state) reject(new Error('stateが一致しません'));
+      else resolve(url.searchParams.get('code'));
+    });
+    server.on('error', reject);
+    server.listen(53121, '127.0.0.1', () => shell.openExternal(authUrl));
+    setTimeout(() => { server.close(); reject(new Error('ログインがタイムアウトしました')); }, 180000);
+  }).catch((e) => ({ error: e.message }));
+  if (!code || code.error) return { ok: false, error: code?.error || 'ログインできませんでした' };
+  const tokenRes = await fetch('https://hub.vroid.com/oauth/token', {
+    method: 'POST',
+    headers: { 'X-Api-Version': '11', 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      client_id: clientId, client_secret: clientSecret, redirect_uri: VROID_REDIRECT,
+      grant_type: 'authorization_code', code, code_verifier: verifier,
+    }).toString(),
+  });
+  if (!tokenRes.ok) return { ok: false, error: 'トークン取得に失敗しました: ' + tokenRes.status };
+  const data = await tokenRes.json();
+  saveVroidToken(data.access_token);
+  return { ok: true };
+});
+ipcMain.handle('vroid:logout', async () => { saveVroidToken(null); return { ok: true }; });
+ipcMain.handle('vroid:models', async () => {
+  try {
+    const [mine, hearts] = await Promise.all([
+      vroidApi('/api/account/character_models').then((r) => r.json()).catch(() => null),
+      vroidApi('/api/hearts').then((r) => r.json()).catch(() => null),
+    ]);
+    const pick = (json) => {
+      const list = json?.data || [];
+      return list.map((m) => {
+        const cm = m.character_model || m;
+        return { id: cm.id, name: cm.name || '(名前なし)' };
+      }).filter((m) => m.id);
+    };
+    return { ok: true, mine: pick(mine), hearts: pick(hearts) };
+  } catch (e) { return { ok: false, error: e.message }; }
+});
+ipcMain.handle('vroid:use', async (_e, modelId) => {
+  try {
+    const licRes = await vroidApi('/api/download_licenses', {
+      method: 'POST', body: JSON.stringify({ character_model_id: modelId }),
+    });
+    const lic = await licRes.json();
+    const licId = lic?.data?.id;
+    if (!licId) return { ok: false, error: 'ダウンロードライセンスを取得できませんでした' };
+    const dl = await vroidApi(`/api/download_licenses/${licId}/download`);
+    const buf = Buffer.from(await dl.arrayBuffer());
+    const cacheDir = path.join(__dirname, 'cache');
+    fs.mkdirSync(cacheDir, { recursive: true });
+    fs.writeFileSync(path.join(cacheDir, 'vroid-' + modelId + '.vrm'), buf);
+    applySettings({ vroidModelId: modelId });
+    return { ok: true };
+  } catch (e) { return { ok: false, error: e.message }; }
+});
+
 ipcMain.on('avatar:quick-menu', async () => {
   const menu = Menu.buildFromTemplate([
     { label: 'VRMモデル変更', click: pickCharacter },
