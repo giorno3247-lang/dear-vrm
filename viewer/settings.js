@@ -9,7 +9,7 @@ function renderGames() {
   if (!games.length) {
     const li = document.createElement('li');
     li.className = 'empty';
-    li.textContent = 'まだ登録がないです';
+    li.textContent = 'まだ登録がありません';
     list.appendChild(li);
     return;
   }
@@ -112,7 +112,7 @@ $('save').addEventListener('click', async () => {
     webSearch: $('web-search').checked,
     bubblePosition: document.querySelector('input[name="bubblePosition"]:checked')?.value || 'top',
   });
-  $('save-status').textContent = '保存したです！';
+  $('save-status').textContent = '保存しました！';
   setTimeout(() => { $('save-status').textContent = ''; }, 3000);
 });
 

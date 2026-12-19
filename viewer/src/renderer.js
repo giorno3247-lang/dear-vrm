@@ -125,7 +125,7 @@ renderer.domElement.addEventListener('pointermove', (e) => {
 });
 const FUREAI_LINES = [
   'な、なんですか？くすぐったいです！',
-  'うむ、呼んだですか？',
+  'うむ、呼んだんですか？',
   'えへへ、もっと撫でてくれてもいいですよ。',
   'あなた、暇なんですか？',
 ];
@@ -208,8 +208,8 @@ window.viewerConfig?.onSettingsChanged?.((s) => {
   const wasGame = appSettings.gameModeActive;
   appSettings = s;
   applyBubblePosition();
-  if (s.gameModeActive && !wasGame) showBubble('ゲームモードです。静かにしてるですね。');
-  if (!s.gameModeActive && wasGame) showBubble('通常モードに戻ったです！');
+  if (s.gameModeActive && !wasGame) showBubble('ゲームモードです。静かにしていますね。');
+  if (!s.gameModeActive && wasGame) showBubble('通常モードに戻りました！');
 });
 const clock = new THREE.Clock();
 
@@ -437,7 +437,7 @@ async function sendText(text) {
   if (!text || chatSend.disabled) return;
   chatHistory.push({ role: 'user', content: text });
   chatSend.disabled = true;
-  showBubble('考え中…です');
+  showBubble('考え中…');
   setThinking(true);
   try {
     const result = await window.viewerConfig.chat(chatHistory);
@@ -450,7 +450,7 @@ async function sendText(text) {
   } catch (err) {
     console.error(err);
     chatHistory.pop();
-    showBubble('Ollamaにつながらなかったです。起動してるか確かめてくれませんか？');
+    showBubble('Ollamaにつながりませんでした。起動してるか確かめてくれませんか？');
   } finally {
     setThinking(false);
     chatSend.disabled = false;
@@ -471,14 +471,14 @@ window.viewerConfig?.onChatFocus?.(() => chatInput.focus());
 window.viewerConfig?.onResetFull?.(() => {
   chatHistory.length = 0;
   speakToken++;
-  showBubble('会話を完全初期化したです。はじめまして、ですね。');
+  showBubble('会話を完全初期化しました。はじめまして、ですね。');
 });
 window.viewerConfig?.onResetSummary?.(async () => {
   if (!chatHistory.length) {
-    showBubble('まだ会話がないです。');
+    showBubble('まだ会話がありません。');
     return;
   }
-  showBubble('要約してるです…');
+  showBubble('要約しています…');
   setThinking(true);
   try {
     const summary = await window.viewerConfig.summarize(chatHistory);
@@ -486,10 +486,10 @@ window.viewerConfig?.onResetSummary?.(async () => {
     if (summary) {
       chatHistory.push({ role: 'system', content: 'これまでの会話の要約：' + summary });
     }
-    showBubble('要約だけ残してリセットしたです。' + (summary ? '\n' + summary : ''));
+    showBubble('要約だけ残してリセットしました。' + (summary ? '\n' + summary : ''));
   } catch (err) {
     console.error(err);
-    showBubble('要約に失敗したです。履歴はそのまま残してあるです。');
+    showBubble('要約に失敗しました。履歴はそのまま残してあります。');
   } finally {
     setThinking(false);
   }
@@ -513,7 +513,7 @@ micBtn.addEventListener('click', async () => {
     });
   } catch (err) {
     console.error(err);
-    showBubble('マイクが使えなかったです。Windowsの設定→プライバシー→マイクで、デスクトップアプリの許可を確かめてくれませんか？');
+    showBubble('マイクが使えませんでした。Windowsの設定→プライバシー→マイクで、デスクトップアプリの許可を確かめてくれませんか？');
     return;
   }
   speakToken++; // stop TTS so the mic does not pick up her own voice
@@ -531,7 +531,7 @@ micBtn.addEventListener('click', async () => {
     recorder = null;
     if (!blob.size) return;
     micBtn.disabled = true;
-    showBubble('聞き取り中…です');
+    showBubble('聞き取り中…');
     try {
       const bytes = new Uint8Array(await blob.arrayBuffer());
       let binary = '';
@@ -542,11 +542,11 @@ micBtn.addEventListener('click', async () => {
       if (text) {
         await sendText(text);
       } else {
-        showBubble('聞き取れなかったです。もう一度試してくれませんか？');
+        showBubble('聞き取れませんでした。もう一度試してくれませんか？');
       }
     } catch (err) {
       console.error(err);
-      showBubble('音声認識に失敗したです。Whisperのvenvがあるか確かめてくれませんか？');
+      showBubble('音声認識に失敗しました。Whisperのvenvがあるか確かめてくれませんか？');
     } finally {
       micBtn.disabled = false;
     }
@@ -554,7 +554,7 @@ micBtn.addEventListener('click', async () => {
   recorder.start();
   micBtn.classList.add('recording');
   micBtn.textContent = '⏹';
-  showBubble('聞いてるです。話し終わったら⏹を押してくれませんか？');
+  showBubble('聞いています。話し終わったら⏹を押してくれませんか？');
   recordTimer = setTimeout(() => {
     if (recorder && recorder.state === 'recording') recorder.stop();
   }, 30000);

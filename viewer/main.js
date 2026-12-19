@@ -217,7 +217,7 @@ ipcMain.handle('settings:save', (_event, patch) => {
 });
 ipcMain.handle('settings:pick-game-exe', async () => {
   const result = await dialog.showOpenDialog({
-    title: 'ゲームのEXEを選ぶです',
+    title: 'ゲームのEXEを選ぶ',
     properties: ['openFile'],
     filters: [{ name: '実行ファイル', extensions: ['exe'] }],
   });
@@ -458,7 +458,7 @@ ipcMain.handle('chat:send', async (_event, history) => {
   });
   if (!res.ok) throw new Error('Ollama HTTP ' + res.status);
   const data = await res.json();
-  return { text: data?.message?.content?.trim() || '……です？' };
+  return { text: data?.message?.content?.trim() || '……？' };
 });
 
 
@@ -698,10 +698,10 @@ async function confirmReset(kind) {
   const { response } = await dialog.showMessageBox({
     type: 'warning',
     title: '会話リセット',
-    message: full ? '会話を完全初期化するですか？' : '要約だけ残してリセットするですか？',
+    message: full ? '会話を完全初期化しますか？' : '要約だけ残してリセットしますか？',
     detail: full
-      ? '要約も履歴も消えて、復元できないです。'
-      : 'これまでの会話を要約して残し、履歴は消すです。',
+      ? '要約も履歴も消えて、復元できません。'
+      : 'これまでの会話を要約して残し、履歴は消えます。',
     buttons: ['キャンセル', full ? '完全初期化する' : 'リセットする'],
     defaultId: 0,
     cancelId: 0,
