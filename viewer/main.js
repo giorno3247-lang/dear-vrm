@@ -28,7 +28,7 @@ if (process.env.IKA_DISABLE_HW_ACCEL === '1') {
 
 // Defaults can be overridden by environment variables.
 // VRM_PATH: local .vrm file. MOTION_PATH: Mixamo .fbx idle motion.
-const repoRoot = path.resolve(__dirname, '..');
+const repoRoot = app.isPackaged ? app.getPath('userData') : path.resolve(__dirname, '..');
 const defaultVrm = process.platform === 'win32'
   ? 'character.vrm'
   : path.join(repoRoot, 'model.vrm');
