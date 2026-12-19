@@ -822,7 +822,7 @@ function rebuildTrayMenu() {
           click: () => { if (win) win.webContents.send('camera:save'); },
         },
         {
-          label: 'カメラ位置をリセット（保存位置に戻る）',
+          label: 'カメラ位置をリセット',
           click: () => { if (win) win.webContents.send('camera:reset'); },
         },
         {
