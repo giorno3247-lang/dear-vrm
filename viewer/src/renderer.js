@@ -708,7 +708,7 @@ micBtn.addEventListener('click', async () => {
     clearTimeout(recordTimer);
     stream.getTracks().forEach((t) => t.stop());
     micBtn.classList.remove('recording');
-    micBtn.textContent = '🎤';
+    micBtn.innerHTML = '<img src="assets/mic.png" alt="マイク" style="width:22px;height:22px;display:block">';
     const blob = new Blob(recordChunks, { type: recorder.mimeType });
     recorder = null;
     if (!blob.size) return;
