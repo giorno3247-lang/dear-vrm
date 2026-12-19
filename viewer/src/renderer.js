@@ -469,10 +469,17 @@ const chatForm = document.getElementById('chatbar');
 const chatInput = document.getElementById('chat-input');
 const chatSend = document.getElementById('chat-send');
 const chatHistory = [];
+let bubbleTimer = null;
 function showBubble(text) {
   bubbleEl.textContent = text;
   bubbleEl.style.display = 'block';
+  bubbleEl.style.opacity = '1';
   bubbleEl.scrollTop = bubbleEl.scrollHeight;
+  clearTimeout(bubbleTimer);
+  bubbleTimer = setTimeout(() => {
+    bubbleEl.style.opacity = '0';
+    setTimeout(() => { if (bubbleEl.style.opacity === '0') bubbleEl.style.display = 'none'; }, 1000);
+  }, 10000);
 }
 // Irodori TTS: split reply into short sentences, synthesize and play
 // sequentially sentence by sentence (next sentence is synthesized while
