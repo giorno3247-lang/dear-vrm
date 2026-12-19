@@ -83,6 +83,7 @@ const DEFAULT_SETTINGS = {
   alwaysOnTop: true,
   muted: false,
   fontPath: '',
+  windowPos: null,
   ttsEnabled: true,
   ttsUrl: 'http://127.0.0.1:8088',
   ttsVoice: 'ref',
@@ -365,7 +366,7 @@ function startTimerState(payload) {
 function openTimerWindow(kind) {
   if (timerWin && !timerWin.isDestroyed()) { timerWin.focus(); return; }
   timerWin = new BrowserWindow({
-    width: 360, height: 380, resizable: false, autoHideMenuBar: true,
+    width: 360, height: 380, resizable: false, autoHideMenuBar: true, alwaysOnTop: true,
     icon: appIcon(), title: 'アラーム・タイマー',
     webPreferences: { nodeIntegration: false, contextIsolation: true, preload: path.join(__dirname, 'preload.js') },
   });
@@ -821,8 +822,8 @@ function createWindow() {
     minHeight: height,
     maxHeight: height,
     useContentSize: true,
-    x: workArea.x + workArea.width - width - 16,
-    y: workArea.y + workArea.height - height - 16,
+    x: settings.windowPos?.x ?? (workArea.x + workArea.width - width - 16),
+    y: settings.windowPos?.y ?? (workArea.y + workArea.height - height - 16),
     transparent: true,
     backgroundColor: '#00000000',
     frame: false,
@@ -863,6 +864,11 @@ function createWindow() {
   win.on('moved', enforceWindowSize);
   screen.on('display-metrics-changed', enforceWindowSize);
   if (!settings.avatarVisible) win.hide();
+  win.on('moved', () => {
+    const b = win.getBounds();
+    settings.windowPos = { x: b.x, y: b.y };
+    saveSettings();
+  });
   win.on('closed', () => { win = null; });
 }
 
@@ -876,6 +882,7 @@ function openSettingsWindow() {
     title: 'キャラクター 設定',
     icon: appIcon(),
     autoHideMenuBar: true,
+    alwaysOnTop: true,
     backgroundColor: '#232323',
     webPreferences: {
       nodeIntegration: false,
@@ -1005,6 +1012,18 @@ function rebuildTrayMenu() {
         {
           label: 'カメラ位置を初期化',
           click: () => { applySettings({ camera: null }); if (win) win.webContents.send('camera:init'); },
+        },
+        {
+          label: 'ウィンドウ位置リセット',
+          click: () => {
+            if (!win) return;
+            const { workArea } = screen.getPrimaryDisplay();
+            const { width, height } = winSize();
+            const x = workArea.x + workArea.width - width - 16;
+            const y = workArea.y + workArea.height - height - 16;
+            settings.windowPos = { x, y }; saveSettings();
+            win.setBounds({ x, y, width, height });
+          },
         },
       ],
     },
