@@ -312,8 +312,8 @@ function showBubble(text) {
 // sequentially sentence by sentence (next sentence is synthesized while
 // the current one plays, so gaps stay small).
 function splitSentences(text) {
-  // Split by clause (文節): 、 。 ！ ？ and line breaks.
-  const parts = String(text).match(/[^、，。！？!?\n]+[、，。！？!?]?/g) || [];
+  // Split by sentence: 。 ！ ？ and line breaks (not 、).
+  const parts = String(text).match(/[^。！？!?\n]+[。！？!?]?/g) || [];
   const clauses = parts.map((s) => s.trim()).filter(Boolean);
   // Merge very short fragments into the previous clause so TTS
   // does not stutter on 1-2 character pieces.
