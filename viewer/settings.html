@@ -27,6 +27,8 @@
   }
   textarea { min-height: 260px; resize: vertical; line-height: 1.55; }
   .row { display: flex; gap: 12px; align-items: end; }
+  .stack { display: flex; flex-direction: column; gap: 8px; }
+  .stack button { width: 100%; text-align: left; border-radius: 10px; }
   .row > div { flex: 1; }
   .radio-row, .check-row { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 6px; }
   .radio-row label, .check-row label {
@@ -200,7 +202,7 @@
 
 <section>
   <h2>📁 フォルダ</h2>
-  <div class="row">
+  <div class="stack">
     <button type="button" id="open-install">インストール先フォルダを開く</button>
     <button type="button" id="open-motions">motionsフォルダを開く</button>
     <button type="button" id="open-timer">アラーム音声フォルダを開く</button>
