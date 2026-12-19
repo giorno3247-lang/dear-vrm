@@ -772,7 +772,7 @@ function rebuildTrayMenu() {
     { label: statusLabel(), enabled: false },
     { type: 'separator' },
     {
-      label: 'チャットを開く / テキスト入力',
+      label: 'テキストボックス表示',
       click: () => {
         if (!win) return;
         applySettings({ avatarVisible: true, clickThrough: false, chatbarVisible: true });
@@ -780,6 +780,10 @@ function rebuildTrayMenu() {
         win.focus();
         win.webContents.send('chat:focus');
       },
+    },
+    {
+      label: 'テキストボックス非表示',
+      click: () => applySettings({ chatbarVisible: false }),
     },
     {
       label: '会話リセット',
@@ -812,12 +816,6 @@ function rebuildTrayMenu() {
           click: (item) => applySettings({ fureaiMode: item.checked }),
         },
         { type: 'separator' },
-        {
-          label: 'テキストボックス表示',
-          type: 'checkbox',
-          checked: settings.chatbarVisible !== false,
-          click: (item) => applySettings({ chatbarVisible: item.checked }),
-        },
         {
           label: 'クリック透過',
           type: 'checkbox',
