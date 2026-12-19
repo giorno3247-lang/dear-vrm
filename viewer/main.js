@@ -125,7 +125,7 @@ function loadSettings() {
     saveSettings();
   }
 }
-function saveSettings() {
+function saveSettings() { try{fs.mkdirSync(path.dirname(SETTINGS_PATH),{recursive:true});}catch{}
   try {
     fs.writeFileSync(SETTINGS_PATH, JSON.stringify(settings, null, 2) + '\n', 'utf8');
   } catch (e) { console.error('Failed to save settings:', e); }
