@@ -8,3 +8,27 @@
 - LLM: Ollama（既定 gemma3:4b）、モデル・temperature・num_ctx 変更可
 - 音声: Irodori TTS（任意）、Whisper 音声入力（任意）
 - ゲームモード自動検知、トレイメニュー、ふれあい（右クリック反応）
+
+## モーション
+
+`motions/` フォルダ内の決まったファイル名の FBX（Mixamo形式）を読み込みます。
+差し替えたい場合は、同じファイル名で上書きしてください。
+
+| ファイル名 | 用途 |
+|---|---|
+| `Happy_Idle_half_speed.fbx` | 待機モーション（常時ループ） |
+| `Hanging Idle.fbx` | ドラッグで持ち上げている間 |
+| `Thinking.fbx` | LLMが考えている間 |
+| `Waving.fbx` | ふれあい（右クリック）反応 |
+| `Bashful.fbx` | ふれあい（右クリック）反応 |
+
+- 待機モーション以外は、ファイルが無くても起動します（その反応だけ出ません）。
+- 環境変数でも上書きできます: `MOTION_PATH` / `HANGING_MOTION_PATH` / `THINKING_MOTION_PATH` / `WAVING_MOTION_PATH` / `BASHFUL_MOTION_PATH`
+- 同梱モーションは Mixamo 由来です。公開・再配布する場合は、ライセンスに合うモーションへ差し替えてください。
+
+## 声（Irodori TTS）について
+
+- 返事の読み上げには、別途 Irodori TTS サーバーが必要です。
+- 設定画面で変えられるのは、読み上げON/OFF・サーバーURL・ボイス名・seed です。
+- モデルや参照音声など、サーバー側の設定はこのアプリからは変えられません。Irodori TTS のマニュアルを参照してください。
+- seed は音声合成のシード値です。同じ数字だと声の出方が安定し、変えると抑揚や雰囲気が少し変わります。
