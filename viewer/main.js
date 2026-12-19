@@ -528,6 +528,7 @@ ipcMain.on('avatar:quick-menu', async () => {
     },
     { label: '設定画面', click: openSettingsWindow },
     { type: 'separator' },
+    { label: '再起動', click: () => { app.relaunch(); app.quit(); } },
     { label: '終了', click: () => app.quit() },
   ]);
   menu.popup({ window: win });
@@ -1185,6 +1186,7 @@ function rebuildTrayMenu() {
       label: '設定画面を開く…（ゲーム登録・キャラ設定・VRAMしきい値）',
       click: openSettingsWindow,
     },
+    { label: '再起動', click: () => { app.relaunch(); app.quit(); } },
     { label: '終了', click: () => app.quit() },
   ]));
 }
