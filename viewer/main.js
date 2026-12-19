@@ -1247,6 +1247,10 @@ function openCreditsWindow() {
     icon: appIcon(), autoHideMenuBar: true, alwaysOnTop: true,
     webPreferences: { nodeIntegration: false, contextIsolation: true },
   });
+  creditsWin.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https:\/\//.test(url)) shell.openExternal(url);
+    return { action: 'deny' };
+  });
   creditsWin.loadFile(path.join(__dirname, 'credits.html'), { search: 'v=' + app.getVersion() });
   creditsWin.on('closed', () => { creditsWin = null; });
 }
