@@ -297,6 +297,7 @@ async function init() {
   currentVrm = vrm;
   VRMUtils.removeUnnecessaryVertices(gltf.scene);
   VRMUtils.combineSkeletons(gltf.scene);
+  VRMUtils.rotateVRM0(vrm);
   // This VRM already faces the camera at rotation 0 (rotating PI showed her back).
   vrm.scene.rotation.y = 0;
   vrm.scene.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
