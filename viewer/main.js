@@ -514,7 +514,7 @@ ipcMain.on('avatar:quick-menu', async () => {
       label: 'VRMモデル変更',
       submenu: [
         { label: 'ファイルから選択', click: pickCharacter },
-        { label: 'VRoid Hubから選択', click: openSettingsWindow },
+        { label: 'VRoid Hubから選択', click: () => openSettingsWindow('vroid-section') },
       ],
     },
     {
@@ -1007,8 +1007,8 @@ function createWindow() {
   win.on('closed', () => { win = null; });
 }
 
-function openSettingsWindow() {
-  if (settingsWin) { settingsWin.show(); settingsWin.focus(); return; }
+function openSettingsWindow(anchor) {
+  if (settingsWin) { settingsWin.show(); settingsWin.focus(); if (anchor) settingsWin.webContents.executeJavaScript(`document.getElementById('${anchor}')?.scrollIntoView()`).catch(()=>{}); return; }
   settingsWin = new BrowserWindow({
     width: 760,
     height: 860,
@@ -1026,6 +1026,7 @@ function openSettingsWindow() {
     },
   });
   settingsWin.loadFile(path.join(__dirname, 'settings.html'));
+  if (anchor) settingsWin.webContents.once('did-finish-load', () => settingsWin.webContents.executeJavaScript(`document.getElementById('${anchor}')?.scrollIntoView()`).catch(()=>{}));
   settingsWin.on('closed', () => { settingsWin = null; });
 }
 
@@ -1154,7 +1155,7 @@ function rebuildTrayMenu() {
       label: 'VRMモデル変更',
       submenu: [
         { label: 'ファイルから選択', click: pickCharacter },
-        { label: 'VRoid Hubから選択', click: openSettingsWindow },
+        { label: 'VRoid Hubから選択', click: () => openSettingsWindow('vroid-section') },
       ],
     },
     {
