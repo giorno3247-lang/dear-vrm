@@ -36,16 +36,14 @@
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
-      "include": "build/installer.nsh"
+      "include": "build/installer.nsh",
+      "selectPerMachineByDefault": true
     },
     "extraResources": [
       {
         "from": "vroid-credentials.json",
         "to": "vroid-credentials.json"
       }
-    ],
-    "toolsets": {
-      "nsis": "1.2.1"
-    }
+    ]
   }
 }
