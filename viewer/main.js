@@ -510,7 +510,13 @@ ipcMain.handle('vroid:use', async (_e, modelId) => {
 
 ipcMain.on('avatar:quick-menu', async () => {
   const menu = Menu.buildFromTemplate([
-    { label: 'VRMモデル変更', click: pickCharacter },
+    {
+      label: 'VRMモデル変更',
+      submenu: [
+        { label: 'ファイルから選択', click: pickCharacter },
+        { label: 'VRoid Hubから選択', click: openSettingsWindow },
+      ],
+    },
     {
       label: 'アラーム・タイマー',
       submenu: [
@@ -1144,7 +1150,13 @@ function rebuildTrayMenu() {
         },
       ],
     },
-    { label: 'VRMモデル変更', click: pickCharacter },
+    {
+      label: 'VRMモデル変更',
+      submenu: [
+        { label: 'ファイルから選択', click: pickCharacter },
+        { label: 'VRoid Hubから選択', click: openSettingsWindow },
+      ],
+    },
     {
       label: 'ウィンドウサイズ',
       submenu: [
