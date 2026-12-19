@@ -213,3 +213,20 @@ $('vroid-logout').addEventListener('click', async () => {
   $('vroid-hearts').innerHTML = '';
 });
 $('vroid-reload').addEventListener('click', loadVroidModels);
+
+// Startup registration (Windows login item)
+async function refreshStartup() {
+  try {
+    const st = await window.viewerConfig.startupGet();
+    const btn = $('startup-toggle');
+    if (!st.supported) {
+      $('startup-status').textContent = 'インストール版でのみ使えます。';
+      btn.disabled = true;
+      return;
+    }
+    $('startup-status').textContent = st.registered ? '登録済みです。' : '登録されていません。';
+    btn.textContent = st.registered ? 'スタートアップ登録を解除する' : 'スタートアップに登録する';
+    btn.onclick = async () => { await window.viewerConfig.startupSet(!st.registered); refreshStartup(); };
+  } catch {}
+}
+refreshStartup();

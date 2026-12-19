@@ -104,6 +104,14 @@ ipcMain.handle('settings:save-log', async () => {
   await fs.promises.copyFile(src, filePath);
   return filePath;
 });
+ipcMain.handle('startup:get', () => ({
+  supported: app.isPackaged,
+  registered: app.isPackaged && app.getLoginItemSettings().openAtLogin,
+}));
+ipcMain.handle('startup:set', (_e, enabled) => {
+  if (app.isPackaged) app.setLoginItemSettings({ openAtLogin: !!enabled, path: process.execPath });
+  return { supported: app.isPackaged, registered: app.isPackaged && app.getLoginItemSettings().openAtLogin };
+});
 ipcMain.handle('settings:open-folder', async (_e, kind) => {
   const dir = kind === 'motions' ? motionsDir : kind === 'timer' ? timerDir : installDir;
   try { fs.mkdirSync(dir, { recursive: true }); } catch {}

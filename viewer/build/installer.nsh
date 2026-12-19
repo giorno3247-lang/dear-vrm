@@ -32,3 +32,51 @@
     RMDir /r $INSTDIR
   ${EndIf}
 !macroend
+
+; Finish page with a desktop-shortcut checkbox. The shortcut is created
+; during install; the checkbox decides whether it stays. Its initial
+; state follows whether the shortcut currently exists, so updates do
+; not resurrect a shortcut the user deleted.
+!macro customFinishPage
+  !ifndef HIDE_RUN_AFTER_FINISH
+    Function StartApp
+      ${if} ${isUpdated}
+        StrCpy $1 "--updated"
+      ${else}
+        StrCpy $1 ""
+      ${endif}
+      ${StdUtils.ExecShellAsUser} $0 "$launchLink" "open" "$1"
+    FunctionEnd
+    !define MUI_FINISHPAGE_RUN
+    !define MUI_FINISHPAGE_RUN_FUNCTION "StartApp"
+  !endif
+  !define MUI_FINISHPAGE_SHOWREADME ""
+  !define MUI_FINISHPAGE_SHOWREADME_TEXT "デスクトップにショートカットを作成する"
+  !define MUI_FINISHPAGE_SHOWREADME_FUNCTION "CreateDesktopShortcut"
+  !define MUI_PAGE_CUSTOMFUNCTION_SHOW "InitDesktopShortcutCheckbox"
+  !define MUI_PAGE_CUSTOMFUNCTION_LEAVE "RemoveDesktopShortcutIfUnchecked"
+  !insertmacro MUI_PAGE_FINISH
+  Function InitDesktopShortcutCheckbox
+    ${if} ${FileExists} "$newDesktopLink"
+      ${NSD_Check} $mui.FinishPage.ShowReadme
+    ${else}
+      ${NSD_Uncheck} $mui.FinishPage.ShowReadme
+    ${endIf}
+  FunctionEnd
+  Function CreateDesktopShortcut
+    ${ifNot} ${FileExists} "$newDesktopLink"
+      CreateShortCut "$newDesktopLink" "$appExe" "" "$appExe" 0 "" "" "${APP_DESCRIPTION}"
+      ClearErrors
+      WinShell::SetLnkAUMI "$newDesktopLink" "${APP_ID}"
+      System::Call 'Shell32::SHChangeNotify(i 0x8000000, i 0, i 0, i 0)'
+    ${endIf}
+  FunctionEnd
+  Function RemoveDesktopShortcutIfUnchecked
+    ${NSD_GetState} $mui.FinishPage.ShowReadme $0
+    ${if} $0 <> ${BST_CHECKED}
+      WinShell::UninstShortcut "$newDesktopLink"
+      Delete "$newDesktopLink"
+      System::Call 'Shell32::SHChangeNotify(i 0x8000000, i 0, i 0, i 0)'
+    ${endIf}
+  FunctionEnd
+!macroend
