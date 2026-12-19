@@ -2,6 +2,7 @@
 
 デスクトップに住むVRMエージェント。  
 好きな .vrm モデルを選んで、Ollama のローカルLLMと会話できます。  
+OllamaとIrodori-TTSを切って、テクストボックスも非表示にすれば、Desktop Mateのような使い方もできます。
 VRM Mateがいつまで経ってもリリースされないので自分で作りました。  
 
 - VRMモデル: 設定画面で .vrm ファイルを選択（空欄なら character.vrm、再起動で反映）
