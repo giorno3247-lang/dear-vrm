@@ -7,6 +7,7 @@ import { loadMixamoAnimation } from './mixamo.js';
 const params = new URLSearchParams(location.search);
 const vrmUrl = params.get('vrm');
 const motionUrl = params.get('motion');
+const idleUrls = (params.get('idles') || '').split('|').filter(Boolean);
 const hangingUrl = params.get('hanging');
 const thinkingUrl = params.get('thinking');
 const wavingUrl = params.get('waving');
@@ -88,7 +89,7 @@ function updateMotion() {
   const desired = (draggingAvatar && hangingAction) ? hangingAction
     : (reactionAction && performance.now() < reactionUntil) ? reactionAction
     : (thinking && thinkingAction) ? thinkingAction
-    : idleAction;
+    : (idleVariantAction && performance.now() < idleVariantUntil) ? idleVariantAction : idleAction;
   if (!desired || desired === currentAction) return;
   desired.reset().setEffectiveWeight(1).play();
   if (currentAction) currentAction.crossFadeTo(desired, 0.25, false);
@@ -201,6 +202,9 @@ scene.add(ground);
 let mixer = null;
 let currentVrm = null;
 let idleAction = null;
+let idleActions = [];
+let idleVariantAction = null;
+let idleVariantUntil = 0;
 let hangingAction = null;
 let thinkingAction = null;
 let currentAction = null;
@@ -251,6 +255,25 @@ async function init() {
     idleAction.setLoop(THREE.LoopRepeat, Infinity);
     idleAction.play();
     currentAction = idleAction;
+    idleActions = [idleAction];
+    for (const url of idleUrls.slice(1)) {
+      try {
+        const c = await loadMixamoAnimation(url, vrm);
+        const a = mixer.clipAction(c);
+        a.setLoop(THREE.LoopRepeat, Infinity);
+        idleActions.push(a);
+      } catch (e) { console.warn('Idle variant failed', e); }
+    }
+    if (idleActions.length > 1) {
+      setInterval(() => {
+        if (draggingAvatar || thinking || (reactionAction && performance.now() < reactionUntil)) return;
+        const variants = idleActions.slice(1);
+        idleVariantAction = variants[Math.floor(Math.random() * variants.length)];
+        idleVariantUntil = performance.now() + 4000;
+        updateMotion();
+        setTimeout(() => { idleVariantAction = null; updateMotion(); }, 4100);
+      }, 8000);
+    }
     if (hangingUrl) {
       try {
         const hangingClip = await loadMixamoAnimation(hangingUrl, vrm);

@@ -683,9 +683,16 @@ function createWindow() {
   });
   win.setAlwaysOnTop(true, 'screen-saver');
   win.setIgnoreMouseEvents(settings.clickThrough || gameModeActive, { forward: true });
+  const idleUrls = [];
+  for (let i = 1; i <= 10; i++) {
+    const f = path.join(repoRoot, 'motions', 'Idle' + String(i).padStart(2, '0') + '.fbx');
+    if (fs.existsSync(f)) idleUrls.push('file:///' + f.replace(/\\/g, '/'));
+    else if (i === 1 && fs.existsSync(motionPath)) idleUrls.push('file:///' + motionPath.replace(/\\/g, '/'));
+  }
   const query = new URLSearchParams({
     vrm: 'file:///' + vrmPath.replace(/\\/g, '/'),
     motion: 'file:///' + motionPath.replace(/\\/g, '/'),
+    idles: idleUrls.join('|'),
     hanging: 'file:///' + hangingMotionPath.replace(/\\/g, '/'),
     thinking: 'file:///' + thinkingMotionPath.replace(/\\/g, '/'),
     waving: 'file:///' + wavingMotionPath.replace(/\\/g, '/'),
