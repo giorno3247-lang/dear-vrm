@@ -1238,7 +1238,7 @@ function rebuildTrayMenu() {
         },
         { type: 'separator' },
         {
-          label: 'クリック無効',
+          label: 'クリック透過',
           type: 'checkbox',
           checked: settings.clickThrough,
           click: (item) => applySettings({ clickThrough: item.checked }),
