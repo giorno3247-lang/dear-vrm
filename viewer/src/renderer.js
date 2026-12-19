@@ -29,6 +29,8 @@ renderer.domElement.style.background = 'transparent';
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 document.getElementById('app').appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
@@ -178,9 +180,24 @@ window.addEventListener('pointerup', endAvatarDrag);
 window.addEventListener('pointercancel', endAvatarDrag);
 
 const light = new THREE.DirectionalLight(0xffffff, 2.2);
-light.position.set(1, 2, 2);
+light.position.set(1, 2.5, 2);
+light.castShadow = true;
+light.shadow.mapSize.set(1024, 1024);
+light.shadow.camera.left = -1.5; light.shadow.camera.right = 1.5;
+light.shadow.camera.top = 2.5; light.shadow.camera.bottom = -0.5;
+light.shadow.camera.near = 0.1; light.shadow.camera.far = 10;
+light.shadow.bias = -0.0005;
 scene.add(light);
-scene.add(new THREE.AmbientLight(0xffffff, 0.9));
+scene.add(new THREE.AmbientLight(0xffffff, 0.55));
+// Ground shadow catcher: transparent plane that only shows the shadow.
+const ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(4, 4),
+  new THREE.ShadowMaterial({ opacity: 0.28 }),
+);
+ground.rotation.x = -Math.PI / 2;
+ground.position.y = 0;
+ground.receiveShadow = true;
+scene.add(ground);
 
 let mixer = null;
 let currentVrm = null;
@@ -225,6 +242,7 @@ async function init() {
   VRMUtils.combineSkeletons(gltf.scene);
   // This VRM already faces the camera at rotation 0 (rotating PI showed her back).
   vrm.scene.rotation.y = 0;
+  vrm.scene.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   scene.add(vrm.scene);
 
   if (motionUrl) {
