@@ -10,6 +10,7 @@
   h1 { font-size:18px; margin:0 0 14px; }
   label { display:block; margin:12px 0 4px; color:#d8d8d8; }
   .hint { color:#a8a8a8; font-size:12px; }
+  select { flex:1; padding:10px; border-radius:8px; border:1px solid #555; background:#1c1c1c; color:#f2f2f2; font:inherit; font-size:20px; text-align:center; }
   input { width:100%; padding:10px; border-radius:8px; border:1px solid #555; background:#1c1c1c; color:#f2f2f2; font:inherit; font-size:20px; text-align:center; }
   .row { display:flex; gap:12px; margin-top:20px; }
   button { flex:1; font:inherit; padding:10px 16px; border:0; border-radius:999px; background:#4a4a4a; color:#fff; cursor:pointer; }
@@ -21,8 +22,12 @@
 <body>
 <h1 id="title">タイマー</h1>
 <div id="alarm-field">
-  <label for="alarm-time">時刻</label>
-  <input type="time" id="alarm-time" value="00:00">
+  <label>時刻</label>
+  <div class="row" style="margin-top:0">
+    <select id="alarm-hour"></select>
+    <span style="align-self:center;font-size:20px">:</span>
+    <select id="alarm-minute"></select>
+  </div>
 </div>
 <div id="timer-field">
   <label for="timer-min">分</label>
