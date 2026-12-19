@@ -43,6 +43,9 @@
         "from": "vroid-credentials.json",
         "to": "vroid-credentials.json"
       }
-    ]
+    ],
+    "toolsets": {
+      "nsis": "1.2.1"
+    }
   }
 }
