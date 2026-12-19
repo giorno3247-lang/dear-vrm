@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.venv/
+node_modules/
+dist/
+*.wav
+*.vrm
+.env
+viewer/viewer-config.json
+viewer/settings.json
+!viewer/assets/fureai/*.wav

@@ -1,0 +1,561 @@
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { loadMixamoAnimation } from './mixamo.js';
+
+const params = new URLSearchParams(location.search);
+const vrmUrl = params.get('vrm');
+const motionUrl = params.get('motion');
+const hangingUrl = params.get('hanging');
+const thinkingUrl = params.get('thinking');
+const wavingUrl = params.get('waving');
+const bashfulUrl = params.get('bashful');
+const statusEl = document.getElementById('status');
+const setStatus = (text) => { statusEl.textContent = text; };
+
+const renderer = new THREE.WebGLRenderer({
+  alpha: true,
+  antialias: true,
+  // premultipliedAlpha stays at the default (true): that is what the
+  // Chromium compositor expects when blending the canvas over the
+  // desktop; false was tried for the black background and did not help.
+});
+// Fully transparent clear so the desktop shows through the frameless
+// Electron window instead of an opaque black rectangle.
+renderer.setClearColor(0x000000, 0);
+renderer.setClearAlpha(0);
+renderer.domElement.style.background = 'transparent';
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.getElementById('app').appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = null;
+const camera = new THREE.PerspectiveCamera(30, window.innerWidth / window.innerHeight, 0.1, 20);
+// Default framing: the position the user dialled in by dragging/zooming
+// and saved on 2026-12-19, baked in as the fixed initial framing.
+// Camera moves are no longer auto-saved; tray reset returns here.
+const DEFAULT_CAMERA = {
+  position: { x: -0.030363504648805384, y: 2.462547593301192, z: 3.719628333772309 },
+  target: { x: -0.03036350464881052, y: 1.0724983633692833, z: -0.0725034068672094 },
+};
+camera.position.set(
+  DEFAULT_CAMERA.position.x, DEFAULT_CAMERA.position.y, DEFAULT_CAMERA.position.z,
+);
+
+// Camera controls: left-drag rotates, wheel zooms, right-drag pans.
+// Note: while the tray "click-through" toggle is ON, mouse events pass
+// through the window, so turn click-through OFF in the tray menu first.
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(DEFAULT_CAMERA.target.x, DEFAULT_CAMERA.target.y, DEFAULT_CAMERA.target.z);
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+controls.minDistance = 0.5;
+controls.maxDistance = 8;
+controls.update();
+
+let statusTimer = null;
+
+window.viewerConfig?.onResetCamera(() => {
+  camera.position.set(
+    DEFAULT_CAMERA.position.x, DEFAULT_CAMERA.position.y, DEFAULT_CAMERA.position.z,
+  );
+  controls.target.set(DEFAULT_CAMERA.target.x, DEFAULT_CAMERA.target.y, DEFAULT_CAMERA.target.z);
+  controls.update();
+});
+renderer.domElement.style.cursor = 'grab';
+renderer.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
+renderer.domElement.addEventListener('pointerdown', () => {
+  renderer.domElement.style.cursor = 'grabbing';
+});
+window.addEventListener('pointerup', () => {
+  renderer.domElement.style.cursor = 'grab';
+});
+
+
+// Dragging the avatar herself moves the window and plays Hanging Idle;
+// dragging empty space still orbits the camera.
+const raycaster = new THREE.Raycaster();
+let lastScreen = null;
+let rightClickCandidate = null;
+// Motion state machine: dragging (hanging) wins over thinking,
+// which wins over idle. Cross-fade whenever the desired action changes.
+function updateMotion() {
+  const desired = (draggingAvatar && hangingAction) ? hangingAction
+    : (reactionAction && performance.now() < reactionUntil) ? reactionAction
+    : (thinking && thinkingAction) ? thinkingAction
+    : idleAction;
+  if (!desired || desired === currentAction) return;
+  desired.reset().setEffectiveWeight(1).play();
+  if (currentAction) currentAction.crossFadeTo(desired, 0.25, false);
+  currentAction = desired;
+}
+function setDragging(on) {
+  if (draggingAvatar === on) return;
+  draggingAvatar = on;
+  controls.enabled = !on;
+  updateMotion();
+}
+function setThinking(on) {
+  if (thinking === on) return;
+  thinking = on;
+  updateMotion();
+}
+renderer.domElement.addEventListener('pointerdown', (e) => {
+  if (e.button !== 0 || !currentVrm) return;
+  const ndc = new THREE.Vector2(
+    (e.clientX / window.innerWidth) * 2 - 1,
+    -(e.clientY / window.innerHeight) * 2 + 1,
+  );
+  raycaster.setFromCamera(ndc, camera);
+  if (raycaster.intersectObject(currentVrm.scene, true).length > 0) {
+    lastScreen = { x: e.screenX, y: e.screenY };
+    setDragging(true);
+    renderer.domElement.setPointerCapture(e.pointerId);
+  }
+});
+renderer.domElement.addEventListener('pointermove', (e) => {
+  if (!draggingAvatar || !lastScreen) return;
+  const dx = e.screenX - lastScreen.x;
+  const dy = e.screenY - lastScreen.y;
+  lastScreen = { x: e.screenX, y: e.screenY };
+  if (dx || dy) window.viewerConfig?.moveWindow(dx, dy);
+});
+const FUREAI_LINES = [
+  'な、なんですか？くすぐったいです！',
+  'うむ、呼んだですか？',
+  'えへへ、もっと撫でてくれてもいいですよ。',
+  'あなた、暇なんですか？',
+];
+let fureaiIndex = 0;
+function playReaction() {
+  const actions = [wavingAction, bashfulAction].filter(Boolean);
+  if (actions.length) {
+    reactionAction = actions[fureaiIndex % actions.length];
+    reactionUntil = performance.now() + 2500;
+    updateMotion();
+    setTimeout(updateMotion, 2600);
+  }
+  const index = fureaiIndex % FUREAI_LINES.length;
+  showBubble(FUREAI_LINES[index]);
+  fureaiIndex++;
+  // Pre-synthesized whole-sentence audio (assets/fureai/), played with
+  // the same loudness normalization + lip sync as chat TTS.
+  speakFureai(index).catch((err) => console.warn('Fureai TTS failed', err));
+}
+// Fureai mode reacts to a right-click on her, not left-click:
+// left-drag moves the window, so reacting there would conflict.
+// Capture phase on window runs before OrbitControls' own pointerdown
+// on the canvas, so a right-click starting on her does not also pan
+// the camera; right-drag on empty space (or with fureai off) still pans.
+// Disabled in game mode so gaming clicks are never eaten.
+window.addEventListener('pointerdown', (e) => {
+  if (e.button !== 2 || e.target !== renderer.domElement || !currentVrm) return;
+  if (!appSettings.fureaiMode || appSettings.gameModeActive) return;
+  const ndc = new THREE.Vector2(
+    (e.clientX / window.innerWidth) * 2 - 1,
+    -(e.clientY / window.innerHeight) * 2 + 1,
+  );
+  raycaster.setFromCamera(ndc, camera);
+  if (raycaster.intersectObject(currentVrm.scene, true).length > 0) {
+    e.preventDefault();
+    e.stopPropagation();
+    rightClickCandidate = { x: e.screenX, y: e.screenY, time: performance.now() };
+  }
+}, true);
+const endAvatarDrag = (e) => {
+  if (rightClickCandidate && e && e.button === 2 && Number.isFinite(e.screenX)) {
+    const moved = Math.hypot(e.screenX - rightClickCandidate.x, e.screenY - rightClickCandidate.y);
+    if (moved < 6 && performance.now() - rightClickCandidate.time < 500) playReaction();
+  }
+  rightClickCandidate = null;
+  lastScreen = null;
+  setDragging(false);
+};
+window.addEventListener('pointerup', endAvatarDrag);
+window.addEventListener('pointercancel', endAvatarDrag);
+
+const light = new THREE.DirectionalLight(0xffffff, 2.2);
+light.position.set(1, 2, 2);
+scene.add(light);
+scene.add(new THREE.AmbientLight(0xffffff, 0.9));
+
+let mixer = null;
+let currentVrm = null;
+let idleAction = null;
+let hangingAction = null;
+let thinkingAction = null;
+let currentAction = null;
+let draggingAvatar = false;
+let thinking = false;
+let wavingAction = null;
+let bashfulAction = null;
+let reactionAction = null;
+let reactionUntil = 0;
+// Live settings pushed from the main process (tray / settings window).
+let appSettings = { fureaiMode: false, gameModeActive: false, bubblePosition: 'top' };
+function applyBubblePosition() {
+  document.getElementById('bubble')?.classList.toggle(
+    'bubble-bottom', appSettings.bubblePosition === 'bottom',
+  );
+}
+window.viewerConfig?.getSettings?.().then((s) => {
+  if (s) { appSettings = s; applyBubblePosition(); }
+}).catch(() => {});
+window.viewerConfig?.onSettingsChanged?.((s) => {
+  const wasGame = appSettings.gameModeActive;
+  appSettings = s;
+  applyBubblePosition();
+  if (s.gameModeActive && !wasGame) showBubble('ゲームモードです。静かにしてるですね。');
+  if (!s.gameModeActive && wasGame) showBubble('通常モードに戻ったです！');
+});
+const clock = new THREE.Clock();
+
+async function init() {
+  if (!vrmUrl) throw new Error('VRMパスが指定されていない');
+  const loader = new GLTFLoader();
+  loader.register((parser) => new VRMLoaderPlugin(parser));
+  const gltf = await loader.loadAsync(vrmUrl);
+  const vrm = gltf.userData.vrm;
+  if (!vrm) throw new Error('VRMとして読み込めなかった');
+  currentVrm = vrm;
+  VRMUtils.removeUnnecessaryVertices(gltf.scene);
+  VRMUtils.combineSkeletons(gltf.scene);
+  // This VRM already faces the camera at rotation 0 (rotating PI showed her back).
+  vrm.scene.rotation.y = 0;
+  scene.add(vrm.scene);
+  setStatus('VRM表示OK、待機モーション読み込み中…');
+
+  if (motionUrl) {
+    mixer = new THREE.AnimationMixer(vrm.scene);
+    const clip = await loadMixamoAnimation(motionUrl, vrm);
+    idleAction = mixer.clipAction(clip);
+    idleAction.setLoop(THREE.LoopRepeat, Infinity);
+    idleAction.play();
+    currentAction = idleAction;
+    if (hangingUrl) {
+      try {
+        const hangingClip = await loadMixamoAnimation(hangingUrl, vrm);
+        hangingAction = mixer.clipAction(hangingClip);
+        hangingAction.setLoop(THREE.LoopRepeat, Infinity);
+      } catch (e) { console.warn('Hanging motion failed', e); }
+    }
+    if (thinkingUrl) {
+      try {
+        const thinkingClip = await loadMixamoAnimation(thinkingUrl, vrm);
+        thinkingAction = mixer.clipAction(thinkingClip);
+        thinkingAction.setLoop(THREE.LoopRepeat, Infinity);
+      } catch (e) { console.warn('Thinking motion failed', e); }
+    }
+    for (const [url, assign] of [
+      [wavingUrl, (a) => { wavingAction = a; }],
+      [bashfulUrl, (a) => { bashfulAction = a; }],
+    ]) {
+      if (!url) continue;
+      try {
+        const clip2 = await loadMixamoAnimation(url, vrm);
+        const action = mixer.clipAction(clip2);
+        action.setLoop(THREE.LoopRepeat, Infinity);
+        assign(action);
+      } catch (e) { console.warn('Reaction motion failed', e); }
+    }
+    updateMotion();
+    setStatus(`待機モーション再生中 (${clip.duration.toFixed(1)}秒ループ)`);
+    clearTimeout(statusTimer);
+    statusTimer = setTimeout(() => { statusEl.style.display = 'none'; }, 6000);
+  }
+}
+
+init().catch((err) => {
+  console.error(err);
+  setStatus('エラー: ' + err.message);
+});
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+let mouthLevel = 0;
+let lastFrameAt = 0;
+renderer.setAnimationLoop(() => {
+  // Game mode: cap rendering at ~20fps to leave the GPU to the game.
+  if (appSettings.gameModeActive) {
+    const now = performance.now();
+    if (now - lastFrameAt < 50) return;
+    lastFrameAt = now;
+  }
+  const delta = clock.getDelta();
+  if (mixer) mixer.update(delta);
+  if (currentVrm) {
+    // Lip sync: drive the 'aa' mouth shape from playback volume.
+    try { currentVrm.expressionManager?.setValue('aa', mouthLevel); } catch {}
+    currentVrm.update(delta);
+  }
+  controls.update();
+  renderer.render(scene, camera);
+});
+
+
+// Text chat via Ollama (main process IPC, avoids CORS from file:// origin).
+const bubbleEl = document.getElementById('bubble');
+const chatForm = document.getElementById('chatbar');
+const chatInput = document.getElementById('chat-input');
+const chatSend = document.getElementById('chat-send');
+const chatHistory = [];
+function showBubble(text) {
+  bubbleEl.textContent = text;
+  bubbleEl.style.display = 'block';
+  bubbleEl.scrollTop = bubbleEl.scrollHeight;
+}
+// Irodori TTS: split reply into short sentences, synthesize and play
+// sequentially sentence by sentence (next sentence is synthesized while
+// the current one plays, so gaps stay small).
+function splitSentences(text) {
+  // Split by clause (文節): 、 。 ！ ？ and line breaks.
+  const parts = String(text).match(/[^、，。！？!?\n]+[、，。！？!?]?/g) || [];
+  const clauses = parts.map((s) => s.trim()).filter(Boolean);
+  // Merge very short fragments into the previous clause so TTS
+  // does not stutter on 1-2 character pieces.
+  const merged = [];
+  for (const c of clauses) {
+    if (merged.length && c.replace(/[、，。！？!?]/g, '').length <= 2) {
+      merged[merged.length - 1] += c;
+    } else merged.push(c);
+  }
+  return merged;
+}
+let audioCtx = null;
+let currentAudioSource = null;
+function stopCurrentAudio() {
+  if (currentAudioSource) {
+    try { currentAudioSource.stop(); } catch {}
+    currentAudioSource = null;
+  }
+  mouthLevel = 0;
+}
+async function playWavBase64(b64) {
+  audioCtx = audioCtx || new AudioContext();
+  if (audioCtx.state === 'suspended') await audioCtx.resume();
+  const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+  const buffer = await audioCtx.decodeAudioData(bytes.buffer.slice(0));
+  // Clause-by-clause synthesis makes loudness jump between clauses.
+  // Plain sample RMS under-corrects short clauses (their energy is
+  // concentrated in a few loud frames), so measure gated loudness
+  // instead, in the spirit of BS.1770: 100ms frames, drop frames
+  // below an absolute gate, then drop frames more than 12dB below
+  // the ungated mean (silence and quiet tails). Tested against the
+  // Irodori API: old method left gated levels spanning 0.102-0.178
+  // across sample clauses; this lands every clause on the target.
+  const mono = new Float32Array(buffer.length);
+  for (let ch = 0; ch < buffer.numberOfChannels; ch++) {
+    const samples = buffer.getChannelData(ch);
+    for (let i = 0; i < samples.length; i++) mono[i] += samples[i] / buffer.numberOfChannels;
+  }
+  const frameLen = Math.max(1, Math.floor(buffer.sampleRate * 0.1));
+  const hop = Math.max(1, Math.floor(buffer.sampleRate * 0.05));
+  const energies = [];
+  for (let start = 0; start + frameLen <= mono.length; start += hop) {
+    let sumSq = 0;
+    for (let i = start; i < start + frameLen; i++) sumSq += mono[i] * mono[i];
+    const energy = sumSq / frameLen;
+    if (energy > 1e-6) energies.push(energy); // absolute gate, -60dB
+  }
+  let loudness = 0;
+  if (energies.length) {
+    const ungated = energies.reduce((a, b) => a + b, 0) / energies.length;
+    const gate = ungated * Math.pow(10, -12 / 10); // relative gate, -12dB
+    const gated = energies.filter((e) => e > gate);
+    if (gated.length) loudness = Math.sqrt(gated.reduce((a, b) => a + b, 0) / gated.length);
+  }
+  const TARGET_LOUDNESS = 0.13;
+  let gainValue = loudness > 0 ? TARGET_LOUDNESS / loudness : 1;
+  gainValue = Math.min(5, Math.max(0.2, gainValue));
+  const source = audioCtx.createBufferSource();
+  source.buffer = buffer;
+  const gain = audioCtx.createGain();
+  gain.gain.value = gainValue;
+  // Gentle limiter only: boosted quiet clauses can peak past 1.0,
+  // but heavy compression would re-introduce level differences
+  // between clauses, so squash just the top few dB.
+  const limiter = audioCtx.createDynamicsCompressor();
+  limiter.threshold.value = -9;
+  limiter.knee.value = 8;
+  limiter.ratio.value = 12;
+  limiter.attack.value = 0.001;
+  limiter.release.value = 0.12;
+  const makeup = audioCtx.createGain();
+  makeup.gain.value = 1.15;
+  const analyser = audioCtx.createAnalyser();
+  analyser.fftSize = 512;
+  source.connect(gain).connect(limiter).connect(makeup).connect(analyser).connect(audioCtx.destination);
+  const data = new Uint8Array(analyser.fftSize);
+  let raf;
+  const tick = () => {
+    analyser.getByteTimeDomainData(data);
+    let sum = 0;
+    for (const v of data) { const d = (v - 128) / 128; sum += d * d; }
+    mouthLevel = Math.min(1, Math.sqrt(sum / data.length) * 4);
+    raf = requestAnimationFrame(tick);
+  };
+  tick();
+  currentAudioSource = source;
+  await new Promise((resolve) => { source.onended = resolve; source.start(); });
+  if (currentAudioSource === source) currentAudioSource = null;
+  cancelAnimationFrame(raf);
+  mouthLevel = 0;
+}
+let speakToken = 0;
+async function speakFureai(index) {
+  const token = ++speakToken;
+  stopCurrentAudio();
+  const b64 = await window.viewerConfig.fureaiAudio(index);
+  if (token !== speakToken || !b64) return;
+  await playWavBase64(b64);
+}
+async function speakReply(reply) {
+  const token = ++speakToken;
+  stopCurrentAudio();
+  const sentences = splitSentences(reply);
+  let pending = sentences.length ? window.viewerConfig.speak(sentences[0]) : null;
+  for (let i = 0; i < sentences.length; i++) {
+    const b64 = await pending;
+    if (token !== speakToken) return;
+    pending = i + 1 < sentences.length
+      ? window.viewerConfig.speak(sentences[i + 1]) : null;
+    if (b64) await playWavBase64(b64);
+    if (token !== speakToken) return;
+  }
+}
+for (const el of [bubbleEl, chatForm]) {
+  el.addEventListener('pointerdown', (e) => e.stopPropagation());
+}
+async function sendText(text) {
+  if (!text || chatSend.disabled) return;
+  chatHistory.push({ role: 'user', content: text });
+  chatSend.disabled = true;
+  showBubble('考え中…です');
+  setThinking(true);
+  try {
+    const result = await window.viewerConfig.chat(chatHistory);
+    // chat returns { text }; tolerate a plain string from older main processes.
+    const reply = typeof result === 'string' ? result : result.text;
+    chatHistory.push({ role: 'assistant', content: reply });
+    setThinking(false);
+    showBubble(reply);
+    speakReply(reply).catch((err) => console.warn('TTS failed', err));
+  } catch (err) {
+    console.error(err);
+    chatHistory.pop();
+    showBubble('Ollamaにつながらなかったです。起動してるか確かめてくれませんか？');
+  } finally {
+    setThinking(false);
+    chatSend.disabled = false;
+    chatInput.focus();
+  }
+}
+chatForm.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const text = chatInput.value.trim();
+  if (!text) return;
+  chatInput.value = '';
+  sendText(text);
+});
+
+// Tray integration: chat open focuses the input; conversation reset
+// either keeps an LLM summary as context or clears everything.
+window.viewerConfig?.onChatFocus?.(() => chatInput.focus());
+window.viewerConfig?.onResetFull?.(() => {
+  chatHistory.length = 0;
+  speakToken++;
+  showBubble('会話を完全初期化したです。はじめまして、ですね。');
+});
+window.viewerConfig?.onResetSummary?.(async () => {
+  if (!chatHistory.length) {
+    showBubble('まだ会話がないです。');
+    return;
+  }
+  showBubble('要約してるです…');
+  setThinking(true);
+  try {
+    const summary = await window.viewerConfig.summarize(chatHistory);
+    chatHistory.length = 0;
+    if (summary) {
+      chatHistory.push({ role: 'system', content: 'これまでの会話の要約：' + summary });
+    }
+    showBubble('要約だけ残してリセットしたです。' + (summary ? '\n' + summary : ''));
+  } catch (err) {
+    console.error(err);
+    showBubble('要約に失敗したです。履歴はそのまま残してあるです。');
+  } finally {
+    setThinking(false);
+  }
+});
+
+// Voice input: mic button toggles recording; on stop the audio goes to
+// the resident faster-whisper process and the transcript is sent as chat.
+const micBtn = document.getElementById('mic-btn');
+let recorder = null;
+let recordChunks = [];
+let recordTimer = null;
+micBtn.addEventListener('click', async () => {
+  if (recorder && recorder.state === 'recording') {
+    recorder.stop();
+    return;
+  }
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true },
+    });
+  } catch (err) {
+    console.error(err);
+    showBubble('マイクが使えなかったです。Windowsの設定→プライバシー→マイクで、デスクトップアプリの許可を確かめてくれませんか？');
+    return;
+  }
+  speakToken++; // stop TTS so the mic does not pick up her own voice
+  recordChunks = [];
+  recorder = new MediaRecorder(stream);
+  recorder.addEventListener('dataavailable', (e) => {
+    if (e.data.size) recordChunks.push(e.data);
+  });
+  recorder.addEventListener('stop', async () => {
+    clearTimeout(recordTimer);
+    stream.getTracks().forEach((t) => t.stop());
+    micBtn.classList.remove('recording');
+    micBtn.textContent = '🎤';
+    const blob = new Blob(recordChunks, { type: recorder.mimeType });
+    recorder = null;
+    if (!blob.size) return;
+    micBtn.disabled = true;
+    showBubble('聞き取り中…です');
+    try {
+      const bytes = new Uint8Array(await blob.arrayBuffer());
+      let binary = '';
+      for (let i = 0; i < bytes.length; i += 0x8000) {
+        binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+      }
+      const text = (await window.viewerConfig.transcribe(btoa(binary), blob.type)).trim();
+      if (text) {
+        await sendText(text);
+      } else {
+        showBubble('聞き取れなかったです。もう一度試してくれませんか？');
+      }
+    } catch (err) {
+      console.error(err);
+      showBubble('音声認識に失敗したです。Whisperのvenvがあるか確かめてくれませんか？');
+    } finally {
+      micBtn.disabled = false;
+    }
+  });
+  recorder.start();
+  micBtn.classList.add('recording');
+  micBtn.textContent = '⏹';
+  showBubble('聞いてるです。話し終わったら⏹を押してくれませんか？');
+  recordTimer = setTimeout(() => {
+    if (recorder && recorder.state === 'recording') recorder.stop();
+  }, 30000);
+});

@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>キャラクター 設定</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 20px 22px 90px;
+    font: 14px/1.6 "Yu Gothic UI", "Hiragino Sans", sans-serif;
+    background: #232323; color: #f2f2f2;
+  }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .sub { color: #b8b8b8; margin: 0 0 18px; font-size: 13px; }
+  section {
+    background: #2e2e2e; border: 1px solid #454545; border-radius: 12px;
+    padding: 16px 18px; margin-bottom: 16px;
+  }
+  h2 { font-size: 16px; margin: 0 0 12px; }
+  label { display: block; margin: 10px 0 4px; color: #d8d8d8; }
+  .hint { color: #a8a8a8; font-size: 12px; margin-top: 2px; }
+  input[type="text"], input[type="number"], textarea, select {
+    width: 100%; padding: 8px 10px; border-radius: 8px;
+    border: 1px solid #555; background: #1c1c1c; color: #f2f2f2;
+    font: inherit;
+  }
+  textarea { min-height: 260px; resize: vertical; line-height: 1.55; }
+  .row { display: flex; gap: 12px; align-items: end; }
+  .row > div { flex: 1; }
+  .radio-row, .check-row { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 6px; }
+  .radio-row label, .check-row label {
+    display: inline-flex; align-items: center; gap: 6px; margin: 0; cursor: pointer;
+  }
+  input[type="range"] { width: 100%; }
+  button {
+    font: inherit; padding: 8px 16px; border: 0; border-radius: 999px;
+    background: #4a4a4a; color: #fff; cursor: pointer;
+  }
+  button:hover { background: #5a5a5a; }
+  button.primary { background: #5aa9e6; }
+  button.primary:hover { background: #6cb6ee; }
+  button.danger { background: #6e3542; }
+  #game-list { list-style: none; margin: 10px 0; padding: 0; }
+  #game-list li {
+    display: flex; align-items: center; gap: 10px;
+    padding: 8px 10px; background: #262626; border: 1px solid #454545;
+    border-radius: 8px; margin-bottom: 8px;
+  }
+  #game-list .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #game-list .exe { color: #a8a8a8; font-size: 12px; }
+  #game-list .empty { color: #a8a8a8; justify-content: center; }
+  footer {
+    position: fixed; left: 0; right: 0; bottom: 0;
+    display: flex; align-items: center; gap: 12px;
+    padding: 14px 22px; background: rgba(28,28,28,.96);
+    border-top: 1px solid #454545;
+  }
+  #save-status { flex: 1; color: #b8e0b8; }
+</style>
+</head>
+<body>
+<h1>キャラクター 設定</h1>
+<p class="sub">変更は「保存」を押すと settings.json に保存されて、すぐ反映されるです。</p>
+
+<section>
+  <h2>🎮 ゲームモード</h2>
+  <label>自動検知の動作</label>
+  <div class="radio-row" id="game-mode">
+    <label><input type="radio" name="gameMode" value="auto"> 自動検知（EXE / VRAM）</label>
+    <label><input type="radio" name="gameMode" value="on"> 強制 ON（手動）</label>
+    <label><input type="radio" name="gameMode" value="off"> 強制 OFF（手動）</label>
+  </div>
+  <p class="hint">ゲームモード中はクリック透過になって、LLMをアンロードしてVRAMを空けるです。</p>
+
+  <label>登録ゲーム（EXE監視）</label>
+  <ul id="game-list"></ul>
+  <div class="row">
+    <div>
+      <input type="text" id="game-exe" placeholder="例: MonsterHunterWilds.exe">
+    </div>
+    <button type="button" id="game-add">追加</button>
+    <button type="button" id="game-pick">EXEを選ぶ…</button>
+  </div>
+  <p class="hint">登録したEXEが起動して5秒でゲームモードON、終了して30秒でOFFに戻るです。</p>
+
+  <div class="row">
+    <div>
+      <label for="vram-on">VRAMしきい値 ON（GB）</label>
+      <input type="number" id="vram-on" min="0" step="0.5">
+    </div>
+    <div>
+      <label for="vram-off">VRAMしきい値 OFF（GB）</label>
+      <input type="number" id="vram-off" min="0" step="0.5">
+    </div>
+  </div>
+  <p class="hint">他アプリのVRAM使用量がこの値を超えたらゲーム扱いにする想定です（VRAM検知はまだ未接続、値は保存されるです）。</p>
+</section>
+
+<section>
+  <h2>🦐 キャラ設定</h2>
+  <label for="vrm-path">VRMモデルファイル（.vrm）</label>
+  <div class="row"><input type="text" id="vrm-path" placeholder="character.vrm" style="flex:1"><button type="button" id="vrm-pick">選ぶ…</button></div>
+  <p class="hint">保存後、再起動で反映されます。空欄なら character.vrm を読みます。</p>
+  <label for="system-prompt">システムプロンプト（人格・口調）</label>
+  <textarea id="system-prompt" spellcheck="false"></textarea>
+  <div class="row" style="margin-top:10px">
+    <button type="button" id="prompt-reset">既定のプロンプトに戻す</button>
+  </div>
+  <p class="hint">保存した次の会話から反映されるです。長すぎると4Bモデルが苦しくなるから簡潔にです。</p>
+</section>
+
+<section>
+  <h2>🧠 LLM</h2>
+  <label for="model">モデル（Ollama）</label>
+  <input type="text" id="model" list="model-list" autocomplete="off">
+  <datalist id="model-list"></datalist>
+  <label for="temperature">Temperature: <span id="temperature-value"></span></label>
+  <input type="range" id="temperature" min="0" max="1.5" step="0.05">
+  <p class="hint">低いほど口調が安定して、高いほど自由になるです。既定は0.7です。</p>
+  <label for="num-ctx">コンテキスト長（num_ctx）</label>
+  <input type="number" id="num-ctx" min="512" max="131072" step="512">
+</section>
+
+<section>
+  <h2>🔎 ウェブ検索</h2>
+  <div class="check-row">
+    <label><input type="checkbox" id="web-search"> 最新情報の質問は検索して要約する</label>
+  </div>
+  <p class="hint">ニュース・価格など、最新情報が要る質問だけBing（失敗時はDuckDuckGo）で検索して、答えるです。天気はOpen-Meteoの予報データを直接使うです。APIキー不要で、外に出るのは検索語だけだです。OFFにすると検索せず、最新情報は分からないと答えるです。</p>
+</section>
+
+<section>
+  <h2>👤 アバター表示</h2>
+  <div class="check-row">
+    <label><input type="checkbox" id="avatar-visible"> 表示する</label>
+    <label><input type="checkbox" id="fureai"> ふれあいモード（右クリック反応）</label>
+    <label><input type="checkbox" id="click-through"> クリック透過</label>
+  </div>
+  <label>メッセージウィンドウ（吹き出し）の表示位置</label>
+  <div class="radio-row">
+    <label><input type="radio" name="bubblePosition" value="top"> 上</label>
+    <label><input type="radio" name="bubblePosition" value="bottom"> 下（入力欄の上）</label>
+  </div>
+  <p class="hint">ふれあいモードの反応は、左クリック（移動）と競合しないよう右クリックです。</p>
+</section>
+
+<footer>
+  <span id="save-status"></span>
+  <button type="button" id="reload">読み直す</button>
+  <button type="button" id="save" class="primary">保存</button>
+</footer>
+<script src="./settings.js"></script>
+</body>
+</html>
