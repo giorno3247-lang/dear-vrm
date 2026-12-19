@@ -11,3 +11,4 @@ viewer/settings.json
 !viewer/assets/fureai/*.wav
 viewer/cache/
 viewer/vroid-credentials.json
+viewer/build/character.vrm
