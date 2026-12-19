@@ -806,13 +806,14 @@ ipcMain.on('window:move-by', (_event, dx, dy) => {
   if (!win || !Number.isFinite(dx) || !Number.isFinite(dy)) return;
   const { width: WIN_WIDTH, height: WIN_HEIGHT } = winSize();
   const bounds = win.getBounds();
-  win.setBounds({
-    x: Math.round(bounds.x + dx),
-    y: Math.round(bounds.y + dy),
-    width: WIN_WIDTH,
-    height: WIN_HEIGHT,
-  });
+  const x = Math.round(bounds.x + dx);
+  const y = Math.round(bounds.y + dy);
+  win.setBounds({ x, y, width: WIN_WIDTH, height: WIN_HEIGHT });
+  settings.windowPos = { x, y };
+  clearTimeout(savePosTimer);
+  savePosTimer = setTimeout(saveSettings, 500);
 });
+let savePosTimer = null;
 
 function createWindow() {
   const { workArea } = screen.getPrimaryDisplay();
