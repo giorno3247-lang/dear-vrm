@@ -1236,7 +1236,6 @@ function rebuildTrayMenu() {
     { label: '終了', click: () => app.quit() },
     { type: 'separator' },
     { label: 'クレジット', click: openCreditsWindow },
-    { label: 'local-vrm-agent v' + app.getVersion(), enabled: false },
   ]));
 }
 
