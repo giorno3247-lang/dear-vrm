@@ -199,6 +199,7 @@ ipcMain.handle('settings:save', (_event, patch) => {
   if (Number.isFinite(patch?.temperature)) clean.temperature = Math.min(2, Math.max(0, patch.temperature));
   if (Number.isFinite(patch?.numCtx)) clean.numCtx = Math.min(131072, Math.max(512, Math.round(patch.numCtx)));
   if (typeof patch?.systemPrompt === 'string') clean.systemPrompt = patch.systemPrompt;
+  if (typeof patch?.vrmPath === 'string') clean.vrmPath = patch.vrmPath.trim();
   if (['auto', 'on', 'off'].includes(patch?.gameMode)) clean.gameMode = patch.gameMode;
   if (['top', 'bottom'].includes(patch?.bubblePosition)) clean.bubblePosition = patch.bubblePosition;
   if (Number.isFinite(patch?.vramThresholdOnGB)) clean.vramThresholdOnGB = Math.max(0, patch.vramThresholdOnGB);
