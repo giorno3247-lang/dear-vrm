@@ -34,7 +34,7 @@ const defaultVrm = process.platform === 'win32'
   : path.join(repoRoot, 'model.vrm');
 let vrmPath = process.env.VRM_PATH || defaultVrm;
 try{const s=JSON.parse(require('fs').readFileSync(app.isPackaged ? path.join(app.getPath('userData'),'settings.json') : path.join(__dirname,'settings.json'),'utf8'));
-  if(s.vroidModelId){const cache=path.join(__dirname,'cache','vroid-'+s.vroidModelId+'.vrm'); if(fs.existsSync(cache)) vrmPath=cache; else if(s.vrmPath) vrmPath=s.vrmPath;}
+  if(s.vroidModelId){const cache=path.join(app.isPackaged ? app.getPath('userData') : __dirname,'cache','vroid-'+s.vroidModelId+'.vrm'); if(fs.existsSync(cache)) vrmPath=cache; else if(s.vrmPath) vrmPath=s.vrmPath;}
   else if(s.vrmPath) vrmPath=s.vrmPath;}catch{}
 const motionPath = process.env.MOTION_PATH
   || path.join(repoRoot, 'motions', 'Idle.fbx');
@@ -505,7 +505,7 @@ ipcMain.handle('vroid:use', async (_e, modelId) => {
     if (!licId) return { ok: false, error: 'ダウンロードライセンスを取得できませんでした' };
     const dl = await vroidApi(`/api/download_licenses/${licId}/download`);
     const buf = Buffer.from(await dl.arrayBuffer());
-    const cacheDir = path.join(__dirname, 'cache');
+    const cacheDir = path.join(app.isPackaged ? app.getPath('userData') : __dirname, 'cache');
     fs.mkdirSync(cacheDir, { recursive: true });
     fs.writeFileSync(path.join(cacheDir, 'vroid-' + modelId + '.vrm'), buf);
     applySettings({ vroidModelId: modelId });
