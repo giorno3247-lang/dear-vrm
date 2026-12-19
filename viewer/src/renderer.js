@@ -303,6 +303,8 @@ window.addEventListener('pointermove', (e) => {
 });
 document.addEventListener('mouseleave', () => { pointerInWindow = false; });
 const lookTarget = new THREE.Object3D();
+let nextBlinkAt = performance.now() + 2000;
+let blinkUntil = 0;
 scene.add(lookTarget);
 let lastFrameAt = 0;
 renderer.setAnimationLoop(() => {
@@ -330,6 +332,12 @@ renderer.setAnimationLoop(() => {
     } catch {}
     // Lip sync: drive the 'aa' mouth shape from playback volume.
     try { currentVrm.expressionManager?.setValue('aa', mouthLevel); } catch {}
+    // Blinking: brief blink every 2-5s.
+    try {
+      const nowMs = performance.now();
+      if (nowMs > nextBlinkAt) { blinkUntil = nowMs + 140; nextBlinkAt = nowMs + 2000 + Math.random() * 3000; }
+      currentVrm.expressionManager?.setValue('blink', nowMs < blinkUntil ? 1 : 0);
+    } catch {}
     currentVrm.update(delta);
   }
   controls.update();
