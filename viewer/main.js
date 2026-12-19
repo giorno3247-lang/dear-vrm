@@ -276,21 +276,28 @@ async function pickCharacter() {
 }
 
 // ---- Alarm / timer / pomodoro ----
-let timerState = null; // {kind, endsAt, phase, set, totalSets, gameMode, alarmTime}
+// Alarm runs independently; timer and pomodoro share one slot.
+let alarmState = null;
+let timerState = null;
 let timerTick = null;
 let timerWin = null;
-function timerDisplay() {
-  if (!timerState) return null;
-  if (timerState.kind === 'alarm') return { kind: 'alarm', label: '⏰ ' + timerState.alarmTime };
-  const remain = Math.max(0, timerState.endsAt - Date.now());
-  const s = Math.ceil(remain / 1000);
+function fmtRemain(endsAt) {
+  const s = Math.ceil(Math.max(0, endsAt - Date.now()) / 1000);
   const hh = String(Math.floor(s / 3600)).padStart(2, '0');
   const mm = String(Math.floor((s % 3600) / 60)).padStart(2, '0');
   const ss = String(s % 60).padStart(2, '0');
-  const prefix = timerState.kind === 'pomodoro'
-    ? (timerState.phase === 'work' ? `作業 ${timerState.set}/${timerState.totalSets} ` : `休憩 ${timerState.set}/${timerState.totalSets} `)
-    : '';
-  return { kind: timerState.kind, label: prefix + `${hh}:${mm}:${ss}` };
+  return `${hh}:${mm}:${ss}`;
+}
+function timerDisplay() {
+  const parts = [];
+  if (alarmState) parts.push('⏰ ' + alarmState.alarmTime);
+  if (timerState) {
+    const prefix = timerState.kind === 'pomodoro'
+      ? (timerState.phase === 'work' ? `作業 ${timerState.set}/${timerState.totalSets} ` : `休憩 ${timerState.set}/${timerState.totalSets} `)
+      : '';
+    parts.push(prefix + fmtRemain(timerState.endsAt));
+  }
+  return parts.length ? { label: parts.join('　') } : null;
 }
 function sendTimerDisplay() {
   if (win && !win.isDestroyed()) win.webContents.send('timer:display', timerDisplay());
@@ -298,7 +305,22 @@ function sendTimerDisplay() {
 function notifyTimer(text, voice) {
   if (win && !win.isDestroyed()) win.webContents.send('timer:notify', { text, voice: settings.muted ? null : voice });
 }
+function ensureTick() {
+  if (timerTick) return;
+  timerTick = setInterval(() => {
+    const now = Date.now();
+    if (alarmState && now >= alarmState.endsAt) {
+      const gm = alarmState.gameMode;
+      alarmState = null;
+      if (!gameModeActive || gm) notifyTimer('時間になりましたよ！', 'alarm');
+    }
+    if (timerState && now >= timerState.endsAt) timerFire();
+    if (!alarmState && !timerState) { clearInterval(timerTick); timerTick = null; }
+    sendTimerDisplay();
+  }, 500);
+}
 function stopTimer(silent) {
+  alarmState = null;
   timerState = null;
   if (timerTick) { clearInterval(timerTick); timerTick = null; }
   sendTimerDisplay();
@@ -306,12 +328,10 @@ function stopTimer(silent) {
 }
 function timerFire() {
   if (!timerState) return;
-  if (gameModeActive && !timerState.gameMode) { stopTimer(true); return; }
-  if (timerState.kind === 'alarm') { notifyTimer('時間になりましたよ！', 'alarm'); stopTimer(true); return; }
-  if (timerState.kind === 'timer') { notifyTimer('時間ですよ！', 'time'); stopTimer(true); return; }
-  // pomodoro
+  if (gameModeActive && !timerState.gameMode) { timerState = null; sendTimerDisplay(); return; }
+  if (timerState.kind === 'timer') { timerState = null; notifyTimer('時間ですよ！', 'time'); sendTimerDisplay(); return; }
   if (timerState.phase === 'work') {
-    if (timerState.set >= timerState.totalSets) { notifyTimer('お疲れさまでした！全部終わりましたよ。', 'done'); stopTimer(true); return; }
+    if (timerState.set >= timerState.totalSets) { timerState = null; notifyTimer('お疲れさまでした！全部終わりましたよ。', 'done'); sendTimerDisplay(); return; }
     timerState.phase = 'break';
     timerState.endsAt = Date.now() + 5 * 60 * 1000;
     notifyTimer('休憩の時間です。ゆっくりしてくださいね。', 'break');
@@ -324,14 +344,13 @@ function timerFire() {
   sendTimerDisplay();
 }
 function startTimerState(payload) {
-  stopTimer(true);
   const now = new Date();
   if (payload.kind === 'alarm') {
     const [h, m] = String(payload.time || '00:00').split(':').map(Number);
     const target = new Date(now); target.setHours(h || 0, m || 0, 0, 0);
     if (target <= now) target.setDate(target.getDate() + 1);
-    timerState = { kind: 'alarm', endsAt: target.getTime(), alarmTime: payload.time || '00:00', gameMode: !!payload.gameMode };
-    notifyTimer(`アラームを ${timerState.alarmTime} に設定しました。`, null);
+    alarmState = { endsAt: target.getTime(), alarmTime: payload.time || '00:00', gameMode: !!payload.gameMode };
+    notifyTimer(`アラームを ${alarmState.alarmTime} に設定しました。`, null);
   } else if (payload.kind === 'timer') {
     const min = Math.max(1, Number(payload.minutes) || 5);
     timerState = { kind: 'timer', endsAt: Date.now() + min * 60 * 1000, gameMode: !!payload.gameMode };
@@ -340,11 +359,7 @@ function startTimerState(payload) {
     timerState = { kind: 'pomodoro', phase: 'work', set: 1, totalSets: 4, endsAt: Date.now() + 25 * 60 * 1000, gameMode: !!payload.gameMode };
     notifyTimer('ポモドーロを開始しました。25分作業です。', null);
   }
-  timerTick = setInterval(() => {
-    if (!timerState) return;
-    if (Date.now() >= timerState.endsAt) timerFire();
-    else sendTimerDisplay();
-  }, 500);
+  ensureTick();
   sendTimerDisplay();
 }
 function openTimerWindow(kind) {
@@ -364,7 +379,6 @@ ipcMain.handle('timer:voice', async (_e, name) => {
     return (await fs.promises.readFile(path.join(__dirname, 'assets', 'timer', `timer-${name}.wav`))).toString('base64');
   } catch { return null; }
 });
-
 ipcMain.on('avatar:quick-menu', async () => {
   const menu = Menu.buildFromTemplate([
     { label: 'VRMモデル変更', click: pickCharacter },
