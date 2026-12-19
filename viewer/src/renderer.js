@@ -303,10 +303,9 @@ async function init() {
 
   if (motionUrl) {
     mixer = new THREE.AnimationMixer(vrm.scene);
-    const clip = await loadMixamoAnimation(motionUrl, vrm);
-    idleAction = mixer.clipAction(clip);
-    idleAction.setLoop(THREE.LoopRepeat, Infinity);
-    idleAction.play();
+    let clip; try { clip = await loadMixamoAnimation(motionUrl, vrm); } catch (e) { console.warn('Idle motion failed', e); }
+    idleAction = clip ? mixer.clipAction(clip) : null;
+    if (idleAction) { idleAction.setLoop(THREE.LoopRepeat, Infinity); idleAction.play(); }
     currentAction = idleAction;
     idleActions = [idleAction];
     for (const url of idleUrls.slice(1)) {
