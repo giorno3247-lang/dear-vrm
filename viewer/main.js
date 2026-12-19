@@ -33,7 +33,7 @@ const defaultVrm = process.platform === 'win32'
   ? 'character.vrm'
   : path.join(repoRoot, 'model.vrm');
 let vrmPath = process.env.VRM_PATH || defaultVrm;
-try{const s=JSON.parse(require('fs').readFileSync(path.join(__dirname,'settings.json'),'utf8'));
+try{const s=JSON.parse(require('fs').readFileSync(app.isPackaged ? path.join(app.getPath('userData'),'settings.json') : path.join(__dirname,'settings.json'),'utf8'));
   if(s.vroidModelId){const cache=path.join(__dirname,'cache','vroid-'+s.vroidModelId+'.vrm'); if(fs.existsSync(cache)) vrmPath=cache; else if(s.vrmPath) vrmPath=s.vrmPath;}
   else if(s.vrmPath) vrmPath=s.vrmPath;}catch{}
 const motionPath = process.env.MOTION_PATH
@@ -71,7 +71,7 @@ const DEFAULT_SYSTEM_PROMPT = [
 // ---- Settings (persisted to viewer/settings.json) ----
 // The tray menu and the settings window both edit this object; every
 // change is saved immediately and broadcast to the renderer.
-const SETTINGS_PATH = path.join(__dirname, 'settings.json');
+const SETTINGS_PATH = app.isPackaged ? path.join(app.getPath('userData'), 'settings.json') : path.join(__dirname, 'settings.json');
 const DEFAULT_SETTINGS = {
   model: process.env.OLLAMA_MODEL || 'gemma3:4b',
   temperature: 0.7,
@@ -1188,7 +1188,7 @@ function rebuildTrayMenu() {
     { label: 'アップデート確認', click: () => checkForUpdate(true) },
     { type: 'separator' },
     {
-      label: '設定画面を開く…（ゲーム登録・キャラ設定・VRAMしきい値）',
+      label: '設定画面',
       click: openSettingsWindow,
     },
     { label: '再起動', click: () => { app.relaunch(); app.quit(); } },
