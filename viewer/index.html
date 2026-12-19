@@ -12,7 +12,7 @@
   #app canvas { display:block; background:transparent; }
   #bubble {
     position:absolute; left:12px; right:12px; top:12px; max-height:180px; overflow-y:auto;
-    font:15px/1.6 'Zen Maru Gothic', sans-serif; color:#243447; background:rgba(255,255,255,.92);
+    font-size:15px; line-height:1.6; color:#243447; background:rgba(255,255,255,.92);
     padding:10px 12px; border-radius:14px; box-shadow:0 2px 10px rgba(0,0,0,.18);
     white-space:pre-wrap; word-break:break-word; display:none;
   }
@@ -21,17 +21,17 @@
     position:absolute; left:8px; right:8px; bottom:8px; display:flex; gap:6px;
   }
   #chat-input {
-    flex:1; min-width:0; font:14px 'Zen Maru Gothic', sans-serif; padding:9px 11px;
+    flex:1; min-width:0; font-size:14px; padding:9px 11px;
     border:1px solid rgba(90,140,180,.55); border-radius:999px; outline:none;
     background:rgba(255,255,255,.94); color:#243447;
   }
   #chat-send {
-    font:14px 'Zen Maru Gothic', sans-serif; padding:9px 14px; border:0; border-radius:999px;
+    font-size:14px; padding:9px 14px; border:0; border-radius:999px;
     background:#5aa9e6; color:#fff; cursor:pointer;
   }
   #chat-send:disabled { opacity:.55; cursor:wait; }
   #mic-btn {
-    font:15px sans-serif; padding:9px 12px; border:0; border-radius:999px;
+    font-size:15px; padding:9px 12px; border:0; border-radius:999px;
     background:rgba(255,255,255,.94); cursor:pointer; flex:none;
   }
   #mic-btn.recording { background:#e6506b; color:#fff; animation:pulse 1s infinite; }
@@ -39,7 +39,7 @@
   @keyframes pulse { 50% { opacity:.65; } }
   #status {
     position:absolute; left:8px; bottom:56px; max-width:90%;
-    font:12px/1.5 sans-serif; color:#fff; background:rgba(0,0,0,.55);
+    font-size:12px; line-height:1.5; color:#fff; background:rgba(0,0,0,.55);
     padding:4px 8px; border-radius:6px; pointer-events:none;
   }
 </style>

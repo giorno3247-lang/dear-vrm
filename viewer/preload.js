@@ -14,6 +14,7 @@ contextBridge.exposeInMainWorld('viewerConfig', {
   // Settings / tray integration
   getSettings: () => ipcRenderer.invoke('settings:get'),
   saveSettings: (patch) => ipcRenderer.invoke('settings:save', patch),
+  pickFont: () => ipcRenderer.invoke('settings:pick-font'),
   pickVrm: () => ipcRenderer.invoke('settings:pick-vrm'),
   pickGameExe: () => ipcRenderer.invoke('settings:pick-game-exe'),
   listModels: () => ipcRenderer.invoke('models:list'),

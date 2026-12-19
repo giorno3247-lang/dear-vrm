@@ -82,6 +82,7 @@ const DEFAULT_SETTINGS = {
   shadow: true,
   alwaysOnTop: true,
   muted: false,
+  fontPath: '',
   ttsEnabled: true,
   ttsUrl: 'http://127.0.0.1:8088',
   ttsVoice: 'ref',
@@ -231,6 +232,7 @@ ipcMain.handle('settings:save', (_event, patch) => {
   if (Number.isFinite(patch?.numCtx)) clean.numCtx = Math.min(131072, Math.max(512, Math.round(patch.numCtx)));
   if (typeof patch?.systemPrompt === 'string') clean.systemPrompt = patch.systemPrompt;
   if (typeof patch?.vrmPath === 'string') clean.vrmPath = patch.vrmPath.trim();
+  if (typeof patch?.fontPath === 'string') clean.fontPath = patch.fontPath.trim();
   if (patch?.camera === null) clean.camera = null;
   else if (patch?.camera && Number.isFinite(patch.camera.px)) clean.camera = patch.camera;
   if (Number.isFinite(patch?.brightness)) clean.brightness = Math.min(2, Math.max(0.3, patch.brightness));
@@ -280,6 +282,10 @@ ipcMain.on('avatar:quick-menu', async () => {
     { label: '終了', click: () => app.quit() },
   ]);
   menu.popup({ window: win });
+});
+ipcMain.handle('settings:pick-font', async () => {
+  const r = await dialog.showOpenDialog({ title: 'フォントファイルを選ぶ', properties: ['openFile'], filters: [{ name: 'フォント', extensions: ['ttf', 'otf', 'woff', 'woff2'] }] });
+  return r.canceled || !r.filePaths[0] ? null : r.filePaths[0];
 });
 ipcMain.handle('models:list', async () => {
   try {

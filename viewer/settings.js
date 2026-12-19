@@ -71,6 +71,7 @@ async function load() {
   $('shadow').checked = s.shadow !== false;
   $('always-on-top').checked = s.alwaysOnTop !== false;
   $('muted').checked = !!s.muted;
+  $('font-path').value = s.fontPath || '';
   $('web-search').checked = s.webSearch !== false;
   document.querySelectorAll('input[name="bubblePosition"]').forEach((radio) => {
     radio.checked = radio.value === (s.bubblePosition || 'top');
@@ -100,6 +101,7 @@ $('game-pick').addEventListener('click', async () => {
   const picked = await window.viewerConfig.pickGameExe();
   if (picked) addGame(picked.name, picked.exe);
 });
+$('font-pick').addEventListener('click', async () => { const f = await window.viewerConfig.pickFont(); if (f) $('font-path').value = f; });
 $('vrm-pick').addEventListener('click', async () => { const f = await window.viewerConfig.pickVrm(); if (f) $('vrm-path').value = f; });
 $('prompt-reset').addEventListener('click', () => {
   $('system-prompt').value = defaultSystemPrompt;
@@ -129,6 +131,7 @@ $('save').addEventListener('click', async () => {
     shadow: $('shadow').checked,
     alwaysOnTop: $('always-on-top').checked,
     muted: $('muted').checked,
+    fontPath: $('font-path').value,
     webSearch: $('web-search').checked,
     bubblePosition: document.querySelector('input[name="bubblePosition"]:checked')?.value || 'top',
   });

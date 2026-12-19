@@ -225,6 +225,22 @@ const ground = new THREE.Mesh(
 ground.position.set(0, 1, -0.55);
 ground.receiveShadow = true;
 scene.add(ground);
+let customFontFace = null;
+async function applyFont() {
+  try {
+    if (customFontFace) { document.fonts.delete(customFontFace); customFontFace = null; }
+    const fp = appSettings.fontPath;
+    if (fp) {
+      const url = 'file:///' + String(fp).replace(/\\/g, '/');
+      customFontFace = new FontFace('CustomFont', `url("${url}")`);
+      await customFontFace.load();
+      document.fonts.add(customFontFace);
+      document.body.style.fontFamily = "'CustomFont', 'Zen Maru Gothic', sans-serif";
+    } else {
+      document.body.style.fontFamily = "'Zen Maru Gothic', sans-serif";
+    }
+  } catch (e) { console.warn('Font load failed', e); }
+}
 function applyShadow() { ground.visible = appSettings.shadow !== false; light.castShadow = appSettings.shadow !== false; }
 
 let mixer = null;
@@ -254,7 +270,7 @@ function applyBubblePosition() {
   );
 }
 window.viewerConfig?.getSettings?.().then((s) => {
-  if (s) { appSettings = s; applyBubblePosition(); applyChatbar(); applyBrightness(); applyShadow(); }
+  if (s) { appSettings = s; applyBubblePosition(); applyChatbar(); applyBrightness(); applyShadow(); applyFont(); }
 }).catch(() => {});
 window.viewerConfig?.onSettingsChanged?.((s) => {
   const wasGame = appSettings.gameModeActive;
@@ -263,6 +279,7 @@ window.viewerConfig?.onSettingsChanged?.((s) => {
   applyChatbar();
   applyBrightness();
   applyShadow();
+  applyFont();
   if (s.gameModeActive && !wasGame) showBubble('ゲームモードです。静かにしていますね。');
   if (!s.gameModeActive && wasGame) showBubble('通常モードに戻りました！');
 });
