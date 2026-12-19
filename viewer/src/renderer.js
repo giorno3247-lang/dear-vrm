@@ -288,6 +288,7 @@ window.viewerConfig?.onSettingsChanged?.((s) => {
 const clock = new THREE.Clock();
 
 async function init() {
+  window.viewerConfig?.logError?.('init start vrm=' + vrmUrl);
   if (!vrmUrl) throw new Error('VRMパスが指定されていない');
   const loader = new GLTFLoader();
   loader.register((parser) => new VRMLoaderPlugin(parser));
@@ -300,6 +301,7 @@ async function init() {
   VRMUtils.rotateVRM0(vrm);
   vrm.scene.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   scene.add(vrm.scene);
+  window.viewerConfig?.logError?.('vrm loaded metaVersion=' + (vrm.meta?.metaVersion) + ' scene children=' + vrm.scene.children.length);
 
   if (motionUrl) {
     mixer = new THREE.AnimationMixer(vrm.scene);
@@ -354,6 +356,7 @@ async function init() {
     }
     updateMotion();
     statusEl.style.display = 'none';
+    window.viewerConfig?.logError?.('init done idle=' + !!idleAction);
   }
 }
 

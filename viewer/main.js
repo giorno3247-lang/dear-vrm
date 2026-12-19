@@ -5,6 +5,8 @@ const path = require('path');
 const fs = require('fs');
 const os = require('os');
 const { spawn, execFile } = require('child_process');
+const { pathToFileURL } = require('url');
+const fileUrl = (f) => { try { return pathToFileURL(f).href; } catch { return 'file:///' + String(f).replace(/\\/g, '/'); } };
 
 // Transparent-window black background on Windows (electron#40515):
 // on some GPU/driver combos the GPU compositor fills the transparent
@@ -1009,18 +1011,22 @@ function createWindow() {
   const idleUrls = [];
   for (let i = 1; i <= 10; i++) {
     const f = path.join(motionsDir, 'Idle' + String(i).padStart(2, '0') + '.fbx');
-    if (fs.existsSync(f)) idleUrls.push('file:///' + f.replace(/\\/g, '/'));
-    else if (i === 1 && fs.existsSync(motionPath)) idleUrls.push('file:///' + motionPath.replace(/\\/g, '/'));
+    if (fs.existsSync(f)) idleUrls.push(fileUrl(f));
+    else if (i === 1 && fs.existsSync(motionPath)) idleUrls.push(fileUrl(motionPath));
   }
   const query = new URLSearchParams({
-    vrm: 'file:///' + vrmPath.replace(/\\/g, '/'),
-    motion: 'file:///' + motionPath.replace(/\\/g, '/'),
+    vrm: fileUrl(vrmPath),
+    motion: fileUrl(motionPath),
     idles: idleUrls.join('|'),
-    hanging: 'file:///' + hangingMotionPath.replace(/\\/g, '/'),
-    thinking: 'file:///' + thinkingMotionPath.replace(/\\/g, '/'),
-    waving: 'file:///' + wavingMotionPath.replace(/\\/g, '/'),
-    bashful: 'file:///' + bashfulMotionPath.replace(/\\/g, '/'),
+    hanging: fileUrl(hangingMotionPath),
+    thinking: fileUrl(thinkingMotionPath),
+    waving: fileUrl(wavingMotionPath),
+    bashful: fileUrl(bashfulMotionPath),
   });
+  win.webContents.on('console-message', (_e, level, message) => { if (level >= 2) debugLog('console: ' + String(message).slice(0, 500)); });
+  win.webContents.on('did-fail-load', (_e, code, desc, url) => debugLog('did-fail-load ' + code + ' ' + desc + ' ' + url));
+  win.webContents.on('render-process-gone', (_e, details) => debugLog('render-process-gone ' + JSON.stringify(details)));
+  debugLog('window bounds=' + JSON.stringify(win.getBounds()) + ' avatarVisible=' + settings.avatarVisible + ' camera=' + JSON.stringify(settings.camera) + ' brightness=' + settings.brightness);
   win.loadFile(path.join(__dirname, 'index.html'), { search: query.toString() });
   // Snap back if DPI rescaling (or anything else) changes the size,
   // including when the display setup/scale factors change under us.
