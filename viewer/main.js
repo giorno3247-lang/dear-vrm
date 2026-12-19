@@ -29,6 +29,11 @@ if (process.env.IKA_DISABLE_HW_ACCEL === '1') {
 // Defaults can be overridden by environment variables.
 // VRM_PATH: local .vrm file. MOTION_PATH: Mixamo .fbx idle motion.
 const repoRoot = app.isPackaged ? app.getPath('userData') : path.resolve(__dirname, '..');
+// Packaged: motions live in <install>\resources\motions, a folder the user
+// actually touches. The installer creates it if absent and never overwrites
+// existing files; updates preserve it (see build/installer.nsh).
+const motionsDir = app.isPackaged ? path.join(process.resourcesPath, 'motions') : path.join(repoRoot, 'motions');
+try { fs.mkdirSync(motionsDir, { recursive: true }); } catch {}
 const defaultVrm = process.platform === 'win32'
   ? 'character.vrm'
   : path.join(repoRoot, 'model.vrm');
@@ -37,15 +42,15 @@ try{const s=JSON.parse(require('fs').readFileSync(app.isPackaged ? path.join(app
   if(s.vroidModelId){const cache=path.join(app.isPackaged ? app.getPath('userData') : __dirname,'cache','vroid-'+s.vroidModelId+'.vrm'); if(fs.existsSync(cache)) vrmPath=cache; else if(s.vrmPath) vrmPath=s.vrmPath;}
   else if(s.vrmPath) vrmPath=s.vrmPath;}catch{}
 const motionPath = process.env.MOTION_PATH
-  || path.join(repoRoot, 'motions', 'Idle.fbx');
+  || path.join(motionsDir, 'Idle.fbx');
 const hangingMotionPath = process.env.HANGING_MOTION_PATH
-  || path.join(repoRoot, 'motions', 'Hanging Idle.fbx');
+  || path.join(motionsDir, 'Hanging Idle.fbx');
 const thinkingMotionPath = process.env.THINKING_MOTION_PATH
-  || path.join(repoRoot, 'motions', 'Thinking.fbx');
+  || path.join(motionsDir, 'Thinking.fbx');
 const wavingMotionPath = process.env.WAVING_MOTION_PATH
-  || path.join(repoRoot, 'motions', 'Waving.fbx');
+  || path.join(motionsDir, 'Waving.fbx');
 const bashfulMotionPath = process.env.BASHFUL_MOTION_PATH
-  || path.join(repoRoot, 'motions', 'Bashful.fbx');
+  || path.join(motionsDir, 'Bashful.fbx');
 
 let win = null;
 let settingsWin = null;
@@ -984,7 +989,7 @@ function createWindow() {
   win.setIgnoreMouseEvents(settings.clickThrough || gameModeActive, { forward: true });
   const idleUrls = [];
   for (let i = 1; i <= 10; i++) {
-    const f = path.join(repoRoot, 'motions', 'Idle' + String(i).padStart(2, '0') + '.fbx');
+    const f = path.join(motionsDir, 'Idle' + String(i).padStart(2, '0') + '.fbx');
     if (fs.existsSync(f)) idleUrls.push('file:///' + f.replace(/\\/g, '/'));
     else if (i === 1 && fs.existsSync(motionPath)) idleUrls.push('file:///' + motionPath.replace(/\\/g, '/'));
   }
@@ -1220,12 +1225,16 @@ async function checkForUpdate(manual) {
     const data = await res.json();
     const latest = String(data.tag_name || '').replace(/^v/, '');
     const current = app.getVersion();
-    const newer = latest.split('.').map(Number).some((n, i) => n > (current.split('.').map(Number)[i] || 0));
+    const lp = latest.split('.').map(Number); const cp = current.split('.').map(Number);
+    let newer = false;
+    for (let i = 0; i < Math.max(lp.length, cp.length); i++) {
+      if ((lp[i] || 0) !== (cp[i] || 0)) { newer = (lp[i] || 0) > (cp[i] || 0); break; }
+    }
     if (!latest || !newer) { if (manual) dialog.showMessageBox({ type: 'info', title: 'アップデート確認', message: '最新バージョンです。', buttons: ['OK'] }); return; }
     const { response } = await dialog.showMessageBox({
       type: 'info', title: 'バージョンアップ',
       message: `新しいバージョン v${latest} があります。`,
-      detail: `現在のバージョンは v${current} です。ダウンロードページを開きますか？`,
+      detail: `現在のバージョンは v${current} です。ダウンロードして更新を実行しますか？（アプリは終了します）`,
       buttons: ['実行', '後で'], defaultId: 0, cancelId: 1,
     });
     if (response === 0) {
