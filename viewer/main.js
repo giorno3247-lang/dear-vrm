@@ -403,7 +403,8 @@ const VROID_REDIRECT = 'http://127.0.0.1:53121/callback';
 // to the Client ID / Secret entered in settings.
 function embeddedVroidCredentials() {
   try {
-    const raw = JSON.parse(fs.readFileSync(path.join(__dirname, 'vroid-credentials.json'), 'utf8'));
+    const credPath = app.isPackaged ? path.join(process.resourcesPath, 'vroid-credentials.json') : path.join(__dirname, 'vroid-credentials.json');
+    const raw = JSON.parse(fs.readFileSync(credPath, 'utf8'));
     if (raw.clientId && raw.clientSecret) return { clientId: String(raw.clientId), clientSecret: String(raw.clientSecret) };
   } catch {}
   return null;

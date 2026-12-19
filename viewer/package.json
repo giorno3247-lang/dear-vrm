@@ -35,6 +35,12 @@
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "include": "build/installer.nsh"
-    }
+    },
+    "extraResources": [
+      {
+        "from": "vroid-credentials.json",
+        "to": "vroid-credentials.json"
+      }
+    ]
   }
 }
