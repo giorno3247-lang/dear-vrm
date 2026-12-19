@@ -1,4 +1,4 @@
-# local-vrm-agent
+# Dear VRM
 
 デスクトップに住むローカルVRM会話エージェント。  
 好きな .vrm モデルを選んで、Ollama のローカルLLMと会話できます。  
@@ -83,6 +83,6 @@ Mixamo等から入手したFBXを、以下のファイル名で置いてくだ�
 
 ## 不具合報告・要望
 
-- [GitHub Issues](https://github.com/giorno3247-lang/local-vrm-agent/issues) で受け付けています（GitHubアカウントが必要です）。
+- [GitHub Issues](https://github.com/giorno3247-lang/dear-vrm/issues) で受け付けています（GitHubアカウントが必要です）。
 - BOOTHから入手した方は、BOOTHのメッセージでも受け付けます。
 - 報告の際は、バージョンと起きたことを書いてください。よろしければログファイルもお願いします。（バージョンはアプリのクレジット画面、ログファイルは設定画面の「ログファイルを保存」から）

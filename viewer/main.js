@@ -69,6 +69,29 @@ try { fs.mkdirSync(motionsDir, { recursive: true }); } catch {}
 // Alarm/timer voices are user-supplied too, same idea as motions.
 const timerDir = app.isPackaged ? path.join(process.resourcesPath, 'timer') : path.join(repoRoot, 'timer');
 try { fs.mkdirSync(timerDir, { recursive: true }); } catch {}
+
+// Renamed from local-vrm-agent to Dear VRM: carry over settings/cache and
+// user-supplied motions/timer files from the old locations on first run.
+if (app.isPackaged) {
+  const copyMissing = (src, dst) => {
+    try {
+      if (!fs.existsSync(src) || fs.existsSync(dst)) return;
+      fs.mkdirSync(path.dirname(dst), { recursive: true });
+      fs.cpSync(src, dst, { recursive: true });
+    } catch {}
+  };
+  const oldUserData = path.join(app.getPath('appData'), 'local-vrm-agent');
+  copyMissing(path.join(oldUserData, 'settings.json'), path.join(app.getPath('userData'), 'settings.json'));
+  copyMissing(path.join(oldUserData, 'cache'), path.join(app.getPath('userData'), 'cache'));
+  const oldResources = path.join(process.env.LOCALAPPDATA || '', 'Programs', 'local-vrm-agent', 'resources');
+  for (const kind of ['motions', 'timer']) {
+    try {
+      const srcDir = path.join(oldResources, kind);
+      const dstDir = kind === 'motions' ? motionsDir : timerDir;
+      for (const f of fs.readdirSync(srcDir)) copyMissing(path.join(srcDir, f), path.join(dstDir, f));
+    } catch {}
+  }
+}
 const installDir = app.isPackaged ? path.dirname(process.resourcesPath) : repoRoot;
 ipcMain.handle('settings:save-log', async () => {
   const src = path.join(app.isPackaged ? app.getPath('userData') : __dirname, 'debug.log');
@@ -1094,7 +1117,7 @@ function openSettingsWindow(anchor) {
     height: 860,
     minWidth: 560,
     minHeight: 520,
-    title: 'キャラクター 設定',
+    title: 'Dear VRM 設定',
     icon: appIcon(),
     autoHideMenuBar: true,
     alwaysOnTop: true,
@@ -1300,14 +1323,14 @@ function createTray() {
     icon = nativeImage.createFromBitmap(buf, { width: size, height: size });
   }
   tray = new Tray(icon);
-  tray.setToolTip('キャラクター VRMビューワ');
+  tray.setToolTip('Dear VRM');
   rebuildTrayMenu();
 }
 
 
 async function checkForUpdate(manual) {
   try {
-    const res = await fetch('https://api.github.com/repos/giorno3247-lang/local-vrm-agent/releases/latest', { headers: { 'User-Agent': 'local-vrm-agent' } });
+    const res = await fetch('https://api.github.com/repos/giorno3247-lang/dear-vrm/releases/latest', { headers: { 'User-Agent': 'dear-vrm' } });
     if (!res.ok) return;
     const data = await res.json();
     const latest = String(data.tag_name || '').replace(/^v/, '');
