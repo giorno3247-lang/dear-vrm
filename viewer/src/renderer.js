@@ -226,7 +226,6 @@ async function init() {
   // This VRM already faces the camera at rotation 0 (rotating PI showed her back).
   vrm.scene.rotation.y = 0;
   scene.add(vrm.scene);
-  setStatus('VRM表示OK、待機モーション読み込み中…');
 
   if (motionUrl) {
     mixer = new THREE.AnimationMixer(vrm.scene);
@@ -262,9 +261,7 @@ async function init() {
       } catch (e) { console.warn('Reaction motion failed', e); }
     }
     updateMotion();
-    setStatus(`待機モーション再生中 (${clip.duration.toFixed(1)}秒ループ)`);
-    clearTimeout(statusTimer);
-    statusTimer = setTimeout(() => { statusEl.style.display = 'none'; }, 6000);
+    statusEl.style.display = 'none';
   }
 }
 
