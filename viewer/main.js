@@ -33,7 +33,7 @@ const defaultVrm = process.platform === 'win32'
 let vrmPath = process.env.VRM_PATH || defaultVrm;
 try{const s=JSON.parse(require('fs').readFileSync(path.join(__dirname,'settings.json'),'utf8')); if(s.vrmPath) vrmPath=s.vrmPath;}catch{}
 const motionPath = process.env.MOTION_PATH
-  || path.join(repoRoot, 'motions', 'Happy_Idle_half_speed.fbx');
+  || path.join(repoRoot, 'motions', 'Idle.fbx');
 const hangingMotionPath = process.env.HANGING_MOTION_PATH
   || path.join(repoRoot, 'motions', 'Hanging Idle.fbx');
 const thinkingMotionPath = process.env.THINKING_MOTION_PATH

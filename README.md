@@ -16,7 +16,7 @@
 
 | ファイル名 | 用途 |
 |---|---|
-| `Happy_Idle_half_speed.fbx` | 待機モーション（常時ループ） |
+| `Idle.fbx` | 待機モーション（常時ループ） |
 | `Hanging Idle.fbx` | ドラッグで持ち上げている間 |
 | `Thinking.fbx` | LLMが考えている間 |
 | `Waving.fbx` | ふれあい（右クリック）反応 |
