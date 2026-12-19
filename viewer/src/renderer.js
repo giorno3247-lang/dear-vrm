@@ -312,6 +312,19 @@ renderer.setAnimationLoop(() => {
   }
   const delta = clock.getDelta();
   if (mixer) mixer.update(delta);
+  // Head turn toward cursor (on top of animation).
+  try {
+    const head = currentVrm?.humanoid?.getNormalizedBoneNode('head');
+    const neck = currentVrm?.humanoid?.getNormalizedBoneNode('neck');
+    if (head && pointerInWindow) {
+      const yaw = pointerNdc.x * 0.55, pitch = -pointerNdc.y * 0.35;
+      head.rotation.y += (yaw - (head.userData.gazeYaw || 0)) * 0.15;
+      head.rotation.x += (pitch - (head.userData.gazePitch || 0)) * 0.15;
+      head.userData.gazeYaw = (head.userData.gazeYaw || 0) + (yaw - (head.userData.gazeYaw || 0)) * 0.15;
+      head.userData.gazePitch = (head.userData.gazePitch || 0) + (pitch - (head.userData.gazePitch || 0)) * 0.15;
+      if (neck) { neck.rotation.y += head.userData.gazeYaw * 0.4; neck.rotation.x += head.userData.gazePitch * 0.4; }
+    }
+  } catch {}
   if (currentVrm) {
     // Gaze tracking: point lookAt at the pointer, ease back to front when out.
     try {
