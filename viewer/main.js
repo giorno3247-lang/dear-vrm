@@ -270,7 +270,7 @@ async function pickCharacter() {
 }
 ipcMain.on('avatar:quick-menu', async () => {
   const menu = Menu.buildFromTemplate([
-    { label: 'キャラ変更', click: pickCharacter },
+    { label: 'VRMモデル変更', click: pickCharacter },
     { label: '設定画面', click: openSettingsWindow },
     { type: 'separator' },
     { label: '終了', click: () => app.quit() },
@@ -865,7 +865,7 @@ function rebuildTrayMenu() {
         },
       ],
     },
-    { label: 'キャラ変更', click: pickCharacter },
+    { label: 'VRMモデル変更', click: pickCharacter },
     {
       label: 'ウィンドウサイズ',
       submenu: [
