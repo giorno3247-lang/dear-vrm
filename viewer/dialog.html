@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title></title>
+<style>
+  @font-face { font-family:'Zen Maru Gothic'; src:url('./assets/fonts/ZenMaruGothic-Regular.ttf') format('truetype'); }
+  @font-face { font-family:'Zen Maru Gothic'; font-weight:bold; src:url('./assets/fonts/ZenMaruGothic-Bold.ttf') format('truetype'); }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 22px 24px 20px;
+    font: 15px/1.7 "Zen Maru Gothic", sans-serif;
+    background: #fff7fa; color: #4a3540;
+    -webkit-app-region: drag;
+  }
+  #title { font-size: 13px; color: #b06a86; margin: 0 0 6px; font-weight: bold; }
+  #message { margin: 0; font-size: 16px; }
+  #detail { margin: 8px 0 0; font-size: 13px; color: #8a6a76; white-space: pre-wrap; }
+  #buttons { display: flex; gap: 10px; justify-content: flex-end; margin-top: 22px; -webkit-app-region: no-drag; }
+  button {
+    font: inherit; font-size: 14px; padding: 8px 22px; cursor: pointer;
+    border-radius: 999px; border: 1px solid #e5b8c8; background: #fff; color: #7a4a5e;
+  }
+  button:hover { background: #ffeef4; }
+  button.primary { background: #f28fb8; border-color: #f28fb8; color: #fff; font-weight: bold; }
+  button.primary:hover { background: #ec7da9; }
+</style>
+</head>
+<body>
+<p id="title"></p>
+<p id="message"></p>
+<p id="detail"></p>
+<div id="buttons"></div>
+<script>
+  const p = JSON.parse(new URLSearchParams(location.search).get('p') || '{}');
+  document.title = p.title || '';
+  document.getElementById('title').textContent = p.title || '';
+  document.getElementById('message').textContent = p.message || '';
+  const detail = document.getElementById('detail');
+  detail.textContent = p.detail || '';
+  if (!p.detail) detail.style.display = 'none';
+  const box = document.getElementById('buttons');
+  (p.buttons || ['OK']).forEach((label, i) => {
+    const b = document.createElement('button');
+    b.textContent = label;
+    if (i === (p.defaultId || 0)) b.className = 'primary';
+    b.onclick = () => window.dialogApi.result(i);
+    box.appendChild(b);
+    if (i === (p.defaultId || 0)) b.focus();
+  });
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') window.dialogApi.result(p.cancelId ?? (p.buttons || []).length - 1);
+  });
+</script>
+</body>
+</html>

@@ -8,6 +8,36 @@ const { spawn, execFile } = require('child_process');
 const { pathToFileURL } = require('url');
 const fileUrl = (f) => { try { return pathToFileURL(f).href; } catch { return 'file:///' + String(f).replace(/\\/g, '/'); } };
 
+// Soft custom dialog instead of the native message box (its look felt
+// harsh). Same shape as dialog.showMessageBox: resolves { response }.
+function showDialog(opts) {
+  return new Promise((resolve) => {
+    const win = new BrowserWindow({
+      width: 420, height: opts.detail ? 250 : 215,
+      title: opts.title || '', autoHideMenuBar: true, alwaysOnTop: true,
+      resizable: false, minimizable: false, maximizable: false,
+      backgroundColor: '#fff7fa',
+      webPreferences: {
+        nodeIntegration: false, contextIsolation: true,
+        preload: path.join(__dirname, 'dialog-preload.js'),
+      },
+    });
+    let done = false;
+    const finish = (response) => {
+      if (done) return; done = true;
+      ipcMain.removeListener('dialog:result', onResult);
+      if (!win.isDestroyed()) win.close();
+      resolve({ response });
+    };
+    const onResult = (e, index) => { if (e.sender === win.webContents) finish(index); };
+    ipcMain.on('dialog:result', onResult);
+    win.on('closed', () => finish(opts.cancelId ?? (opts.buttons || ['OK']).length - 1));
+    win.loadFile(path.join(__dirname, 'dialog.html'), {
+      search: 'p=' + encodeURIComponent(JSON.stringify(opts)),
+    });
+  });
+}
+
 // Transparent-window black background on Windows (electron#40515):
 // on some GPU/driver combos the GPU compositor fills the transparent
 // region with opaque black instead of blending per-pixel alpha, even
@@ -323,7 +353,7 @@ async function pickCharacter() {
   const r = await dialog.showOpenDialog({ title: 'VRMモデルを選ぶ', properties: ['openFile'], filters: [{ name: 'VRM', extensions: ['vrm'] }] });
   if (!r.canceled && r.filePaths[0]) {
     applySettings({ vrmPath: r.filePaths[0], vroidModelId: '' });
-    const { response } = await dialog.showMessageBox({ type: 'info', title: 'VRMモデル変更', message: 'モデルを変更しました。再起動しますか？', buttons: ['再起動する', '後で'], defaultId: 0, cancelId: 1 });
+    const { response } = await showDialog({ type: 'info', title: 'VRMモデル変更', message: 'モデルを変更しました。再起動しますか？', buttons: ['再起動する', '後で'], defaultId: 0, cancelId: 1 });
     if (response === 0) { app.relaunch(); app.quit(); }
   }
 }
@@ -1079,7 +1109,7 @@ function openSettingsWindow(anchor) {
 
 async function confirmReset(kind) {
   const full = kind === 'full';
-  const { response } = await dialog.showMessageBox({
+  const { response } = await showDialog({
     type: 'warning',
     title: '会話リセット',
     message: full ? '会話を完全初期化しますか？' : '要約だけ残してリセットしますか？',
@@ -1284,8 +1314,8 @@ async function checkForUpdate(manual) {
     for (let i = 0; i < Math.max(lp.length, cp.length); i++) {
       if ((lp[i] || 0) !== (cp[i] || 0)) { newer = (lp[i] || 0) > (cp[i] || 0); break; }
     }
-    if (!latest || !newer) { if (manual) dialog.showMessageBox({ type: 'info', title: 'アップデート確認', message: '最新バージョンです。', buttons: ['OK'] }); return; }
-    const { response } = await dialog.showMessageBox({
+    if (!latest || !newer) { if (manual) showDialog({ type: 'info', title: 'アップデート確認', message: '最新バージョンです。', buttons: ['OK'] }); return; }
+    const { response } = await showDialog({
       type: 'info', title: 'バージョンアップ',
       message: `新しいバージョン v${latest} があります。`,
       detail: `現在のバージョンは v${current} です。ダウンロードして更新を実行しますか？（アプリは終了します）`,
@@ -1322,12 +1352,12 @@ app.whenReady().then(() => {
   checkForUpdate();
   (async () => {
     try { await fetch('http://127.0.0.1:11434/api/tags'); } catch {
-      const { response } = await dialog.showMessageBox({ type: 'info', title: 'Ollama', message: 'Ollamaが起動していません。起動しますか？', buttons: ['起動する', 'しない'], defaultId: 0, cancelId: 1 });
+      const { response } = await showDialog({ type: 'info', title: 'Ollama', message: 'Ollamaが起動していません。起動しますか？', buttons: ['起動する', 'しない'], defaultId: 0, cancelId: 1 });
       if (response === 0) { try { require('child_process').spawn(process.env.LOCALAPPDATA + '\\Programs\\Ollama\\ollama app.exe', [], { detached: true, stdio: 'ignore', windowsHide: true }).unref(); } catch {} }
     }
     if (settings.ttsEnabled !== false) {
       try { await fetch((settings.ttsUrl || 'http://127.0.0.1:8088') + '/v1/models'); } catch {
-        await dialog.showMessageBox({ type: 'info', title: 'Irodori TTS', message: 'Irodori TTSが起動していません。必要に応じて起動してください。', buttons: ['OK'] });
+        await showDialog({ type: 'info', title: 'Irodori TTS', message: 'Irodori TTSが起動していません。必要に応じて起動してください。', buttons: ['OK'] });
       }
     }
   })();
