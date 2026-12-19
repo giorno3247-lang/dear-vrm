@@ -484,7 +484,7 @@ ipcMain.handle('vroid:models', async () => {
       const list = json?.data || [];
       return list.map((m) => {
         const cm = m.character_model || m;
-        return { id: cm.id, name: cm.name || '(名前なし)', thumb: cm.portrait_image?.sq170?.url || cm.portrait_image?.url || cm.thumbnail_image?.url || null, keys: Object.keys(cm) };
+        return { id: cm.id, name: cm.name || '(名前なし)', thumb: cm.portrait_image?.sq170?.url || cm.portrait_image?.w300?.url || cm.portrait_image?.url || cm.full_body_image?.w300?.url || cm.full_body_image?.url || null };
       }).filter((m) => m.id);
     };
     return { ok: true, mine: pick(mine), hearts: pick(hearts) };

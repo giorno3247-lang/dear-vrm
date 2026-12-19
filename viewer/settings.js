@@ -168,7 +168,7 @@ async function loadVroidModels() {
         row.appendChild(img);
       }
       const name = document.createElement('span');
-      name.textContent = m.name + (m.keys ? ' [' + m.keys.join(',') + ']' : '');
+      name.textContent = m.name;
       name.style.flex = '1';
       const btn = document.createElement('button');
       btn.type = 'button';
