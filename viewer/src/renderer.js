@@ -180,7 +180,7 @@ window.addEventListener('pointerup', endAvatarDrag);
 window.addEventListener('pointercancel', endAvatarDrag);
 
 const light = new THREE.DirectionalLight(0xffffff, 2.2);
-light.position.set(1, 2.5, 2);
+light.position.set(0.6, 1.6, 3);
 light.castShadow = true;
 light.shadow.mapSize.set(1024, 1024);
 light.shadow.camera.left = -1.5; light.shadow.camera.right = 1.5;
@@ -192,10 +192,9 @@ scene.add(new THREE.AmbientLight(0xffffff, 0.55));
 // Ground shadow catcher: transparent plane that only shows the shadow.
 const ground = new THREE.Mesh(
   new THREE.PlaneGeometry(4, 4),
-  new THREE.ShadowMaterial({ opacity: 0.28 }),
+  new THREE.ShadowMaterial({ opacity: 0.22 }),
 );
-ground.rotation.x = -Math.PI / 2;
-ground.position.y = 0;
+ground.position.set(0, 1, -0.55);
 ground.receiveShadow = true;
 scene.add(ground);
 
