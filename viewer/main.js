@@ -1397,7 +1397,15 @@ app.whenReady().then(() => {
   (async () => {
     try { await fetch('http://127.0.0.1:11434/api/tags'); } catch {
       const { response } = await showDialog({ type: 'info', title: 'Ollama', message: 'Ollamaが起動していません。起動しますか？', buttons: ['起動する', 'しない'], defaultId: 0, cancelId: 1 });
-      if (response === 0) { try { require('child_process').spawn(process.env.LOCALAPPDATA + '\\Programs\\Ollama\\ollama app.exe', [], { detached: true, stdio: 'ignore', windowsHide: true }).unref(); } catch {} }
+      if (response === 0) {
+        const candidates = [
+          process.env.LOCALAPPDATA + '\\Programs\\Ollama\\ollama app.exe',
+          process.env.ProgramFiles + '\\Ollama\\ollama app.exe',
+          process.env['ProgramFiles(x86)'] + '\\Ollama\\ollama app.exe',
+        ];
+        const exe = candidates.find((c) => { try { return fs.existsSync(c); } catch { return false; } });
+        if (exe) { try { require('child_process').spawn(exe, [], { detached: true, stdio: 'ignore', windowsHide: true }).unref(); } catch {} }
+      }
     }
     if (settings.ttsEnabled !== false) {
       try { await fetch((settings.ttsUrl || 'http://127.0.0.1:8088') + '/v1/models'); } catch {
