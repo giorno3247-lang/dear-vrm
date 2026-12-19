@@ -294,6 +294,16 @@ window.addEventListener('resize', () => {
 });
 
 let mouthLevel = 0;
+// Gaze: follow the mouse pointer with eyes/head while it is in the window.
+let pointerInWindow = false;
+let pointerNdc = { x: 0, y: 0 };
+window.addEventListener('pointermove', (e) => {
+  pointerInWindow = true;
+  pointerNdc = { x: (e.clientX / window.innerWidth) * 2 - 1, y: -(e.clientY / window.innerHeight) * 2 + 1 };
+});
+document.addEventListener('mouseleave', () => { pointerInWindow = false; });
+const lookTarget = new THREE.Object3D();
+scene.add(lookTarget);
 let lastFrameAt = 0;
 renderer.setAnimationLoop(() => {
   // Game mode: cap rendering at ~20fps to leave the GPU to the game.
@@ -305,6 +315,19 @@ renderer.setAnimationLoop(() => {
   const delta = clock.getDelta();
   if (mixer) mixer.update(delta);
   if (currentVrm) {
+    // Gaze tracking: point lookAt at the pointer, ease back to front when out.
+    try {
+      if (currentVrm.lookAt) {
+        if (!currentVrm.lookAt.target) currentVrm.lookAt.target = lookTarget;
+        const head = currentVrm.humanoid?.getNormalizedBoneNode('head');
+        const hp = new THREE.Vector3();
+        if (head) head.getWorldPosition(hp); else hp.set(0, 1.4, 0);
+        const desired = pointerInWindow
+          ? new THREE.Vector3(hp.x + pointerNdc.x * 1.2, hp.y + pointerNdc.y * 0.8, hp.z + 2)
+          : new THREE.Vector3(hp.x, hp.y, hp.z + 2);
+        lookTarget.position.lerp(desired, 0.12);
+      }
+    } catch {}
     // Lip sync: drive the 'aa' mouth shape from playback volume.
     try { currentVrm.expressionManager?.setValue('aa', mouthLevel); } catch {}
     currentVrm.update(delta);
