@@ -13,7 +13,8 @@ VRM Mateがいつまで経ってもリリースされないので自分で作り
 
 <img src="docs/samples/desktop-sample.jpg" width="720" alt="デスクトップ表示サンプル">
 
-<img src="docs/samples/menu-sample.webp" width="360" alt="メニューサンプル">
+<img src="docs/samples/menu-sample.webp" width="360" alt="クイックメニュー">
+<img src="docs/samples/tray-menu-sample.webp" width="320" alt="トレイメニュー">
 
 ※画像のモデルはCC0の千駄ヶ谷渋です
 
