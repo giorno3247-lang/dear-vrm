@@ -11,7 +11,7 @@ VRM Mateがいつまで経ってもリリースされないので自分で作り
 - 音声: Irodori TTS（任意）、Whisper 音声入力（任意）
 - ゲームモード自動検知、トレイメニュー、ふれあい（左クリック反応）
 
-<img src="docs/samples/desktop-sample.jpg" width="720" alt="デスクトップ表示サンプル">
+<img src="docs/samples/desktop-sample-v2.jpg" width="720" alt="デスクトップ表示サンプル">
 
 <img src="docs/samples/menu-sample.webp" width="360" alt="クイックメニュー">
 <img src="docs/samples/tray-menu-sample.webp" width="320" alt="トレイメニュー">
