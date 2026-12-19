@@ -163,10 +163,13 @@ function applyFallbackPose(vrm) {
     const r = vrm.humanoid?.getNormalizedBoneNode('rightUpperArm');
     const le = vrm.humanoid?.getNormalizedBoneNode('leftLowerArm');
     const re = vrm.humanoid?.getNormalizedBoneNode('rightLowerArm');
-    if (l) l.rotation.z = -1.25;
-    if (r) r.rotation.z = 1.25;
-    if (le) le.rotation.z = -0.15;
-    if (re) re.rotation.z = 0.15;
+    // VRM0 models face the other way after rotateVRM0, so the
+    // arm-lowering rotation flips sign.
+    const sign = vrm.meta?.metaVersion === '0' ? -1 : 1;
+    if (l) l.rotation.z = -1.25 * sign;
+    if (r) r.rotation.z = 1.25 * sign;
+    if (le) le.rotation.z = -0.15 * sign;
+    if (re) re.rotation.z = 0.15 * sign;
   } catch {}
 }
 function playReaction() {
