@@ -1226,7 +1226,7 @@ async function checkForUpdate(manual) {
       type: 'info', title: 'バージョンアップ',
       message: `新しいバージョン v${latest} があります。`,
       detail: `現在のバージョンは v${current} です。ダウンロードページを開きますか？`,
-      buttons: ['開く', '後で'], defaultId: 0, cancelId: 1,
+      buttons: ['実行', '後で'], defaultId: 0, cancelId: 1,
     });
     if (response === 0) {
       const asset = (data.assets || []).find((a) => a.name.endsWith('.exe'));
@@ -1241,6 +1241,7 @@ async function checkForUpdate(manual) {
   } catch {}
 }
 
+if (!app.requestSingleInstanceLock()) app.quit();
 app.whenReady().then(() => {
   // Allow microphone capture for voice input. Windows itself may still
   // block it via Settings > Privacy > Microphone (desktop apps toggle).
