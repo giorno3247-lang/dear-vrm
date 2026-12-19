@@ -180,6 +180,10 @@ async function loadVroidModels() {
   render($('vroid-hearts'), r.hearts);
 }
 $('vroid-login').addEventListener('click', async () => {
+  await window.viewerConfig.saveSettings({
+    vroidClientId: $('vroid-client-id').value,
+    vroidClientSecret: $('vroid-client-secret').value,
+  });
   $('vroid-status').textContent = 'ブラウザでログインしてください…';
   const r = await window.viewerConfig.vroidLogin();
   $('vroid-status').textContent = r.ok ? 'ログインできました。' : r.error;
