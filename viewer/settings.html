@@ -61,7 +61,7 @@
 </head>
 <body>
 <h1>キャラクター 設定</h1>
-<p class="sub">変更は「保存」を押すと settings.json に保存され、すぐ反映されます。</p>
+<p class="sub">変更は「保存」を押すと、すぐ反映されます。</p>
 
 <section>
   <h2>🎮 ゲームモード</h2>
@@ -130,10 +130,6 @@
   <label for="tts-seed">seed</label>
   <input type="number" id="tts-seed" step="1">
   <p class="hint">返事を声で読み上げる設定です。別途 Irodori TTS サーバーが必要です（未起動でも会話は使えますが、声は出ません）。</p>
-  <p class="hint">TTSサーバーURL：Irodori TTS サーバーのアドレスです。同じPCで動かしている場合は既定の http://127.0.0.1:8088 のままで大丈夫です。</p>
-  <p class="hint">ボイス名：サーバー側に登録した参照音声（声）の名前です。既定は ref です。サーバー側の設定と合わせてください。</p>
-  <p class="hint">seed：音声合成の乱数のシード値です。同じ数字だと声の出方が安定し、変えると抑揚や雰囲気が少し変わります。既定は 3 です。</p>
-  <p class="hint">モデルや参照音声など、サーバー側の設定はこちらからは変えられません。Irodori TTS のマニュアルを参照してください。</p>
 </section>
 
 <section>
@@ -148,7 +144,7 @@
   <div class="check-row">
     <label><input type="checkbox" id="web-search"> 最新情報の質問は検索して要約する</label>
   </div>
-  <p class="hint">ONにすると、ニュース・価格など、最新情報が要る質問だけBing（失敗時はDuckDuckGo）で検索して、答えます。天気はOpen-Meteoの予報データを直接使います。APIキー不要で、外に出るのは検索語だけです。OFFにすると検索せず、最新情報は分からないと答えます。</p>
+  <p class="hint">ONにすると、最新情報の必要な質問だけ検索して回答します。</p>
 </section>
 
 <section>
@@ -170,7 +166,7 @@
   <input type="range" id="brightness" min="0.3" max="2" step="0.05">
   <label for="font-path">フォントファイル（.ttf / .otf）</label>
   <div class="row"><input type="text" id="font-path" placeholder="Zen Maru Gothic（同梱）" style="flex:1"><button type="button" id="font-pick">選ぶ…</button></div>
-  <p class="hint">空欄なら同梱の Zen Maru Gothic を使います。保存するとすぐ反映されます。</p>
+  <p class="hint">空欄なら同梱の Zen Maru Gothic を使います。</p>
 </section>
 
 <section id="vroid-section">
