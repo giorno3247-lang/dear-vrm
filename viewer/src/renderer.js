@@ -163,6 +163,7 @@ function playReaction() {
   }
   const index = fureaiIndex % FUREAI_LINES.length;
   showBubble(FUREAI_LINES[index]);
+  setExpression('happy', 2500);
   fureaiIndex++;
   // Pre-synthesized whole-sentence audio (assets/fureai/), played with
   // the same loudness normalization + lip sync as chat TTS.
@@ -348,6 +349,27 @@ window.addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
+
+// Expressions: idle random changes + emotion from reply text.
+// Uses standard VRM preset names; missing presets are ignored.
+const EXPRESSIONS = ['happy', 'angry', 'sad', 'relaxed', 'surprised'];
+let currentExpression = null;
+let expressionUntil = 0;
+let nextExpressionAt = performance.now() + 6000;
+function setExpression(name, ms = 2000) {
+  currentExpression = name;
+  expressionUntil = performance.now() + ms;
+}
+function expressionForText(text) {
+  const s = String(text || '');
+  if (/ごめん|すみません|申し訳|残念|悲し|つら|疲れ|困っ/.test(s)) return 'sad';
+  if (/怒|むかつ|許せ|だめ|ダメ|やめて/.test(s)) return 'angry';
+  if (/びっくり|驚|えっ|まさか|本当[？?]|！？|!?/.test(s)) return 'surprised';
+  if (/ありがとう|嬉し|楽しい|やった|すごい|いいね|おめでとう|！/.test(s)) return 'happy';
+  if (/ゆっくり|のんびり|落ち着|大丈夫/.test(s)) return 'relaxed';
+  return null;
+}
+
 let mouthLevel = 0;
 // Gaze: follow the mouse pointer with eyes/head while it is in the window.
 let pointerInWindow = false;
@@ -401,6 +423,17 @@ renderer.setAnimationLoop(() => {
       const nowMs = performance.now();
       if (nowMs > nextBlinkAt) { blinkUntil = nowMs + 140; nextBlinkAt = nowMs + 2000 + Math.random() * 3000; }
       currentVrm.expressionManager?.setValue('blink', nowMs < blinkUntil ? 1 : 0);
+      // Idle random expression every 6-12s, back to neutral after 2s.
+      if (!thinking && !draggingAvatar && nowMs > nextExpressionAt && nowMs >= expressionUntil) {
+        const pool = ['happy', 'relaxed', 'surprised'];
+        setExpression(pool[Math.floor(Math.random() * pool.length)], 2000);
+        nextExpressionAt = nowMs + 6000 + Math.random() * 6000;
+      }
+      for (const name of EXPRESSIONS) {
+        const target = (name === currentExpression && nowMs < expressionUntil) ? 0.8 : 0;
+        const cur = currentVrm.expressionManager?.getValue?.(name) ?? 0;
+        currentVrm.expressionManager?.setValue(name, cur + (target - cur) * 0.15);
+      }
     } catch {}
     currentVrm.update(delta);
   }
@@ -555,6 +588,7 @@ async function sendText(text) {
     chatHistory.push({ role: 'assistant', content: reply });
     setThinking(false);
     showBubble(reply);
+    { const em = expressionForText(reply); if (em) setExpression(em, 4000); }
     if (/おはよう|こんにちは|こんばんは|やっほー|ただいま|おかえり|バイバイ|さようなら|またね|おやすみ/.test(text) && wavingAction) {
       reactionAction = wavingAction;
       reactionUntil = performance.now() + 2500;
