@@ -256,6 +256,18 @@ ipcMain.handle('settings:pick-vrm', async () => {
   const r = await dialog.showOpenDialog({ title: 'VRMモデルを選ぶ', properties: ['openFile'], filters: [{ name: 'VRM', extensions: ['vrm'] }] });
   return r.canceled || !r.filePaths[0] ? null : r.filePaths[0];
 });
+ipcMain.on('avatar:quick-menu', async () => {
+  const menu = Menu.buildFromTemplate([
+    { label: 'キャラ変更', click: async () => {
+      const r = await dialog.showOpenDialog({ title: 'VRMモデルを選ぶ', properties: ['openFile'], filters: [{ name: 'VRM', extensions: ['vrm'] }] });
+      if (!r.canceled && r.filePaths[0]) { settings.vrmPath = r.filePaths[0]; saveSettings(); }
+    } },
+    { label: '設定画面', click: openSettingsWindow },
+    { type: 'separator' },
+    { label: '終了', click: () => app.quit() },
+  ]);
+  menu.popup({ window: win });
+});
 ipcMain.handle('models:list', async () => {
   try {
     const res = await fetch(OLLAMA_URL + '/api/tags');

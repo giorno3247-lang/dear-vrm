@@ -92,7 +92,9 @@ window.addEventListener('pointerup', () => {
 // dragging empty space still orbits the camera.
 const raycaster = new THREE.Raycaster();
 let lastScreen = null;
-let rightClickCandidate = null;
+let leftClickCandidate = null;
+let dragTimer = null;
+let pendingDrag = null;
 // Motion state machine: dragging (hanging) wins over thinking,
 // which wins over idle. Cross-fade whenever the desired action changes.
 function updateMotion() {
@@ -124,12 +126,20 @@ renderer.domElement.addEventListener('pointerdown', (e) => {
   );
   raycaster.setFromCamera(ndc, camera);
   if (raycaster.intersectObject(currentVrm.scene, true).length > 0) {
-    lastScreen = { x: e.screenX, y: e.screenY };
-    setDragging(true);
-    renderer.domElement.setPointerCapture(e.pointerId);
+    leftClickCandidate = { x: e.screenX, y: e.screenY, time: performance.now() };
+    pendingDrag = { x: e.screenX, y: e.screenY, pointerId: e.pointerId };
+    clearTimeout(dragTimer);
+    dragTimer = setTimeout(() => {
+      if (!pendingDrag) return;
+      lastScreen = { x: pendingDrag.x, y: pendingDrag.y };
+      setDragging(true);
+      try { renderer.domElement.setPointerCapture(pendingDrag.pointerId); } catch {}
+      pendingDrag = null;
+    }, 500);
   }
 });
 renderer.domElement.addEventListener('pointermove', (e) => {
+  if (pendingDrag) { pendingDrag.x = e.screenX; pendingDrag.y = e.screenY; }
   if (!draggingAvatar || !lastScreen) return;
   const dx = e.screenX - lastScreen.x;
   const dy = e.screenY - lastScreen.y;
@@ -158,15 +168,15 @@ function playReaction() {
   // the same loudness normalization + lip sync as chat TTS.
   speakFureai(index).catch((err) => console.warn('Fureai TTS failed', err));
 }
-// Fureai mode reacts to a right-click on her, not left-click:
-// left-drag moves the window, so reacting there would conflict.
+// Right-click on her opens the quick menu; fureai is a short
+// left-click. Dragging starts after a 0.5s hold so clicks don't move her.
 // Capture phase on window runs before OrbitControls' own pointerdown
 // on the canvas, so a right-click starting on her does not also pan
 // the camera; right-drag on empty space (or with fureai off) still pans.
 // Disabled in game mode so gaming clicks are never eaten.
 window.addEventListener('pointerdown', (e) => {
   if (e.button !== 2 || e.target !== renderer.domElement || !currentVrm) return;
-  if (!appSettings.fureaiMode || appSettings.gameModeActive) return;
+  if (appSettings.gameModeActive) return;
   const ndc = new THREE.Vector2(
     (e.clientX / window.innerWidth) * 2 - 1,
     -(e.clientY / window.innerHeight) * 2 + 1,
@@ -175,15 +185,19 @@ window.addEventListener('pointerdown', (e) => {
   if (raycaster.intersectObject(currentVrm.scene, true).length > 0) {
     e.preventDefault();
     e.stopPropagation();
-    rightClickCandidate = { x: e.screenX, y: e.screenY, time: performance.now() };
+    window.viewerConfig?.quickMenu?.();
   }
 }, true);
 const endAvatarDrag = (e) => {
-  if (rightClickCandidate && e && e.button === 2 && Number.isFinite(e.screenX)) {
-    const moved = Math.hypot(e.screenX - rightClickCandidate.x, e.screenY - rightClickCandidate.y);
-    if (moved < 6 && performance.now() - rightClickCandidate.time < 500) playReaction();
+  clearTimeout(dragTimer);
+  const wasDragging = draggingAvatar;
+  if (!wasDragging && leftClickCandidate && e && e.button === 0 && Number.isFinite(e.screenX)
+      && appSettings.fureaiMode && !appSettings.gameModeActive) {
+    const moved = Math.hypot(e.screenX - leftClickCandidate.x, e.screenY - leftClickCandidate.y);
+    if (moved < 6 && performance.now() - leftClickCandidate.time < 500) playReaction();
   }
-  rightClickCandidate = null;
+  leftClickCandidate = null;
+  pendingDrag = null;
   lastScreen = null;
   setDragging(false);
 };

@@ -4,6 +4,7 @@ contextBridge.exposeInMainWorld('viewerConfig', {
   onResetCamera: (callback) => ipcRenderer.on('camera:reset', callback),
   onSaveCamera: (callback) => ipcRenderer.on('camera:save', callback),
   onInitCamera: (callback) => ipcRenderer.on('camera:init', callback),
+  quickMenu: () => ipcRenderer.send('avatar:quick-menu'),
   moveWindow: (dx, dy) => ipcRenderer.send('window:move-by', dx, dy),
   chat: (messages) => ipcRenderer.invoke('chat:send', messages),
   summarize: (messages) => ipcRenderer.invoke('chat:summarize', messages),
