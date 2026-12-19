@@ -76,6 +76,7 @@ const DEFAULT_SETTINGS = {
   vrmPath: '',
   weatherPlace: '東京都',
   camera: null,
+  chatbarVisible: true,
   ttsEnabled: true,
   ttsUrl: 'http://127.0.0.1:8088',
   ttsVoice: 'ref',
@@ -233,7 +234,7 @@ ipcMain.handle('settings:save', (_event, patch) => {
       .filter((g) => g && typeof g.exe === 'string' && g.exe.trim())
       .map((g) => ({ name: String(g.name || g.exe).trim(), exe: g.exe.trim() }));
   }
-  for (const key of ['avatarVisible', 'clickThrough', 'fureaiMode', 'webSearch']) {
+  for (const key of ['avatarVisible', 'clickThrough', 'fureaiMode', 'webSearch', 'chatbarVisible']) {
     if (typeof patch?.[key] === 'boolean') clean[key] = patch[key];
   }
   applySettings(clean);
@@ -774,7 +775,7 @@ function rebuildTrayMenu() {
       label: 'チャットを開く / テキスト入力',
       click: () => {
         if (!win) return;
-        applySettings({ avatarVisible: true, clickThrough: false });
+        applySettings({ avatarVisible: true, clickThrough: false, chatbarVisible: true });
         win.show();
         win.focus();
         win.webContents.send('chat:focus');
@@ -811,6 +812,12 @@ function rebuildTrayMenu() {
           click: (item) => applySettings({ fureaiMode: item.checked }),
         },
         { type: 'separator' },
+        {
+          label: 'テキストボックス表示',
+          type: 'checkbox',
+          checked: settings.chatbarVisible !== false,
+          click: (item) => applySettings({ chatbarVisible: item.checked }),
+        },
         {
           label: 'クリック透過',
           type: 'checkbox',

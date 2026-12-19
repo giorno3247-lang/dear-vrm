@@ -226,18 +226,23 @@ let reactionAction = null;
 let reactionUntil = 0;
 // Live settings pushed from the main process (tray / settings window).
 let appSettings = { fureaiMode: false, gameModeActive: false, bubblePosition: 'top' };
+function applyChatbar() {
+  const bar = document.getElementById('chatbar');
+  if (bar) bar.style.display = appSettings.chatbarVisible === false ? 'none' : 'flex';
+}
 function applyBubblePosition() {
   document.getElementById('bubble')?.classList.toggle(
     'bubble-bottom', appSettings.bubblePosition === 'bottom',
   );
 }
 window.viewerConfig?.getSettings?.().then((s) => {
-  if (s) { appSettings = s; applyBubblePosition(); }
+  if (s) { appSettings = s; applyBubblePosition(); applyChatbar(); }
 }).catch(() => {});
 window.viewerConfig?.onSettingsChanged?.((s) => {
   const wasGame = appSettings.gameModeActive;
   appSettings = s;
   applyBubblePosition();
+  applyChatbar();
   if (s.gameModeActive && !wasGame) showBubble('ゲームモードです。静かにしていますね。');
   if (!s.gameModeActive && wasGame) showBubble('通常モードに戻りました！');
 });
