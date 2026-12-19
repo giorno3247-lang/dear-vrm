@@ -118,7 +118,7 @@ ipcMain.handle('settings:open-folder', async (_e, kind) => {
   return shell.openPath(dir);
 });
 const defaultVrm = process.platform === 'win32'
-  ? 'character.vrm'
+  ? path.join(installDir, 'character.vrm')
   : path.join(repoRoot, 'model.vrm');
 let vrmPath = process.env.VRM_PATH || defaultVrm;
 try{const s=JSON.parse(require('fs').readFileSync(app.isPackaged ? path.join(app.getPath('userData'),'settings.json') : path.join(__dirname,'settings.json'),'utf8'));
