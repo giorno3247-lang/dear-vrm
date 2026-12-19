@@ -26,6 +26,7 @@ contextBridge.exposeInMainWorld('viewerConfig', {
   pickFont: () => ipcRenderer.invoke('settings:pick-font'),
   openFolder: (kind) => ipcRenderer.invoke('settings:open-folder', kind),
   saveLog: () => ipcRenderer.invoke('settings:save-log'),
+  openReadme: () => ipcRenderer.invoke('settings:open-readme'),
   startupGet: () => ipcRenderer.invoke('startup:get'),
   startupSet: (enabled) => ipcRenderer.invoke('startup:set', enabled),
   pickVrm: () => ipcRenderer.invoke('settings:pick-vrm'),

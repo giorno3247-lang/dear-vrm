@@ -230,3 +230,5 @@ async function refreshStartup() {
   } catch {}
 }
 refreshStartup();
+
+$('open-readme').onclick = () => window.viewerConfig.openReadme();
