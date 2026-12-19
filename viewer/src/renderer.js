@@ -433,10 +433,13 @@ let blinkUntil = 0;
 scene.add(lookTarget);
 let lastFrameAt = 0;
 renderer.setAnimationLoop(() => {
-  // Game mode: cap rendering at ~20fps to leave the GPU to the game.
-  if (appSettings.gameModeActive) {
+  // Cap rendering: 60fps normally, ~20fps in game mode to leave
+  // the GPU to the game. Uncapped follows the display refresh rate,
+  // which wastes GPU on high-refresh monitors.
+  {
     const now = performance.now();
-    if (now - lastFrameAt < 50) return;
+    const minInterval = appSettings.gameModeActive ? 50 : 1000 / 60;
+    if (now - lastFrameAt < minInterval) return;
     lastFrameAt = now;
   }
   const delta = clock.getDelta();
