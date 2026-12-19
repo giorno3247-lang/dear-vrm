@@ -85,6 +85,7 @@ export async function loadMixamoAnimation(url, vrm) {
       for (let i = 0; i < values.length; i += 4) {
         quatA.fromArray(values.slice(i, i + 4));
         quatA.premultiply(parentRestWorldRotation).multiply(restRotationInverse);
+        if (vrm.meta?.metaVersion === '0') { quatA.x = -quatA.x; quatA.z = -quatA.z; }
         quatA.toArray(values, i);
       }
       tracks.push(new THREE.QuaternionKeyframeTrack(
