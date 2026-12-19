@@ -75,6 +75,7 @@ async function load() {
   $('vroid-client-id').value = s.vroidClientId || '';
   $('vroid-client-secret').value = s.vroidClientSecret || '';
   $('vroid-status').textContent = s.vroidConnected ? 'ログイン済みです。' : '未ログインです。';
+  if (s.vroidEmbedded) $('vroid-hint').textContent = 'pixiv IDでログインするだけで使えます。下の入力欄は、自分の連携アプリを使いたい場合だけ入力してください。';
   $('web-search').checked = s.webSearch !== false;
   document.querySelectorAll('input[name="bubblePosition"]').forEach((radio) => {
     radio.checked = radio.value === (s.bubblePosition || 'top');

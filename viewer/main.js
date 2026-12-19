@@ -132,7 +132,7 @@ function saveSettings() {
 }
 function publicSettings() {
   const { vroidTokenEnc, ...rest } = settings;
-  return { ...rest, vroidConnected: !!vroidTokenEnc, defaultSystemPrompt: DEFAULT_SYSTEM_PROMPT, gameModeActive };
+  return { ...rest, vroidConnected: !!vroidTokenEnc, vroidEmbedded: !!embeddedVroidCredentials(), defaultSystemPrompt: DEFAULT_SYSTEM_PROMPT, gameModeActive };
 }
 function applySettings(patch) {
   settings = { ...settings, ...patch };
@@ -397,6 +397,17 @@ ipcMain.handle('timer:voice', async (_e, name) => {
 
 // ---- VRoid Hub ----
 const VROID_REDIRECT = 'http://127.0.0.1:53121/callback';
+// Distribution builds may bundle the developer's own credentials in
+// vroid-credentials.json (git-ignored, never commit it) so end users only
+// log in with their pixiv ID. Source checkouts without that file fall back
+// to the Client ID / Secret entered in settings.
+function embeddedVroidCredentials() {
+  try {
+    const raw = JSON.parse(fs.readFileSync(path.join(__dirname, 'vroid-credentials.json'), 'utf8'));
+    if (raw.clientId && raw.clientSecret) return { clientId: String(raw.clientId), clientSecret: String(raw.clientSecret) };
+  } catch {}
+  return null;
+}
 function vroidToken() {
   if (!settings.vroidTokenEnc) return null;
   try {
@@ -423,8 +434,10 @@ async function vroidApi(pathname, options = {}) {
   return res;
 }
 ipcMain.handle('vroid:login', async () => {
-  const clientId = settings.vroidClientId, clientSecret = settings.vroidClientSecret;
-  if (!clientId || !clientSecret) return { ok: false, error: 'Client IDとClient Secretを入力して保存してください' };
+  const embedded = embeddedVroidCredentials();
+  const clientId = settings.vroidClientId || embedded?.clientId;
+  const clientSecret = settings.vroidClientSecret || embedded?.clientSecret;
+  if (!clientId || !clientSecret) return { ok: false, error: 'Client IDとClient Secretを入力してください' };
   const verifier = crypto.randomBytes(48).toString('base64url');
   const challenge = crypto.createHash('sha256').update(verifier).digest('base64url');
   const state = crypto.randomBytes(16).toString('hex');
