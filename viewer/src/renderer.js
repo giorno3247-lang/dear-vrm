@@ -443,6 +443,12 @@ async function sendText(text) {
     chatHistory.push({ role: 'assistant', content: reply });
     setThinking(false);
     showBubble(reply);
+    if (/おはよう|こんにちは|こんばんは|やっほー|ただいま|おかえり|バイバイ|さようなら|またね|おやすみ/.test(text) && wavingAction) {
+      reactionAction = wavingAction;
+      reactionUntil = performance.now() + 2500;
+      updateMotion();
+      setTimeout(updateMotion, 2600);
+    }
     speakReply(reply).catch((err) => console.warn('TTS failed', err));
   } catch (err) {
     console.error(err);
