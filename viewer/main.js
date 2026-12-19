@@ -1258,7 +1258,8 @@ app.whenReady().then(() => {
   checkForUpdate();
   (async () => {
     try { await fetch('http://127.0.0.1:11434/api/tags'); } catch {
-      try { require('child_process').spawn('ollama', ['serve'], { detached: true, stdio: 'ignore', windowsHide: true }).unref(); } catch {}
+      const { response } = await dialog.showMessageBox({ type: 'info', title: 'Ollama', message: 'Ollamaが起動していません。起動しますか？', buttons: ['起動する', 'しない'], defaultId: 0, cancelId: 1 });
+      if (response === 0) { try { require('child_process').spawn('ollama', ['serve'], { detached: true, stdio: 'ignore', windowsHide: true }).unref(); } catch {} }
     }
     try { await fetch((settings.ttsUrl || 'http://127.0.0.1:8088') + '/v1/models'); } catch {}
   })();
