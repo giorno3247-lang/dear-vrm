@@ -1217,6 +1217,8 @@ function rebuildTrayMenu() {
     },
     { label: '再起動', click: () => { app.relaunch(); app.quit(); } },
     { label: '終了', click: () => app.quit() },
+    { type: 'separator' },
+    { label: 'local-vrm-agent v' + app.getVersion(), enabled: false },
   ]));
 }
 
