@@ -414,7 +414,8 @@ renderer.setAnimationLoop(() => {
     const head = currentVrm?.humanoid?.getNormalizedBoneNode('head');
     const neck = currentVrm?.humanoid?.getNormalizedBoneNode('neck');
     if (head && pointerInWindow) {
-      const yaw = pointerNdc.x * 0.85, pitch = -pointerNdc.y * 0.55;
+      const isVrm0 = currentVrm.meta?.metaVersion === '0';
+      const yaw = pointerNdc.x * 0.85, pitch = (isVrm0 ? 1 : -1) * pointerNdc.y * 0.55;
       head.rotation.y += (yaw - (head.userData.gazeYaw || 0)) * 0.15;
       head.rotation.x += (pitch - (head.userData.gazePitch || 0)) * 0.15;
       head.userData.gazeYaw = (head.userData.gazeYaw || 0) + (yaw - (head.userData.gazeYaw || 0)) * 0.15;
