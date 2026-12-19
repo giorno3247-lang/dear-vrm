@@ -1179,6 +1179,7 @@ function rebuildTrayMenu() {
         win.setBounds({ x, y, width, height });
       },
     },
+    { label: 'アップデート確認', click: () => checkForUpdate(true) },
     { type: 'separator' },
     {
       label: '設定画面を開く…（ゲーム登録・キャラ設定・VRAMしきい値）',
@@ -1205,7 +1206,7 @@ function createTray() {
 }
 
 
-async function checkForUpdate() {
+async function checkForUpdate(manual) {
   try {
     const res = await fetch('https://api.github.com/repos/giorno3247-lang/local-vrm-agent/releases/latest', { headers: { 'User-Agent': 'local-vrm-agent' } });
     if (!res.ok) return;
@@ -1213,7 +1214,7 @@ async function checkForUpdate() {
     const latest = String(data.tag_name || '').replace(/^v/, '');
     const current = app.getVersion();
     const newer = latest.split('.').map(Number).some((n, i) => n > (current.split('.').map(Number)[i] || 0));
-    if (!latest || !newer) return;
+    if (!latest || !newer) { if (manual) dialog.showMessageBox({ type: 'info', title: 'アップデート確認', message: '最新バージョンです。', buttons: ['OK'] }); return; }
     const { response } = await dialog.showMessageBox({
       type: 'info', title: 'バージョンアップ',
       message: `新しいバージョン v${latest} があります。`,
