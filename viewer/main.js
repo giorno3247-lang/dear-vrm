@@ -1204,6 +1204,26 @@ function createTray() {
   rebuildTrayMenu();
 }
 
+
+async function checkForUpdate() {
+  try {
+    const res = await fetch('https://api.github.com/repos/giorno3247-lang/local-vrm-agent/releases/latest', { headers: { 'User-Agent': 'local-vrm-agent' } });
+    if (!res.ok) return;
+    const data = await res.json();
+    const latest = String(data.tag_name || '').replace(/^v/, '');
+    const current = app.getVersion();
+    const newer = latest.split('.').map(Number).some((n, i) => n > (current.split('.').map(Number)[i] || 0));
+    if (!latest || !newer) return;
+    const { response } = await dialog.showMessageBox({
+      type: 'info', title: 'バージョンアップ',
+      message: `新しいバージョン v${latest} があります。`,
+      detail: `現在のバージョンは v${current} です。ダウンロードページを開きますか？`,
+      buttons: ['開く', '後で'], defaultId: 0, cancelId: 1,
+    });
+    if (response === 0) shell.openExternal(data.html_url);
+  } catch {}
+}
+
 app.whenReady().then(() => {
   // Allow microphone capture for voice input. Windows itself may still
   // block it via Settings > Privacy > Microphone (desktop apps toggle).
@@ -1218,6 +1238,7 @@ app.whenReady().then(() => {
   createTray();
   startGamePolling();
   updateGameMode();
+  checkForUpdate();
 });
 // Tray app: closing the settings window must not quit; 終了 is in the tray.
 app.on('window-all-closed', () => {});
