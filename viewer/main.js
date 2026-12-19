@@ -274,9 +274,109 @@ async function pickCharacter() {
   const r = await dialog.showOpenDialog({ title: 'VRMモデルを選ぶ', properties: ['openFile'], filters: [{ name: 'VRM', extensions: ['vrm'] }] });
   if (!r.canceled && r.filePaths[0]) applySettings({ vrmPath: r.filePaths[0] });
 }
+
+// ---- Alarm / timer / pomodoro ----
+let timerState = null; // {kind, endsAt, phase, set, totalSets, gameMode, alarmTime}
+let timerTick = null;
+let timerWin = null;
+function timerDisplay() {
+  if (!timerState) return null;
+  if (timerState.kind === 'alarm') return { kind: 'alarm', label: '⏰ ' + timerState.alarmTime };
+  const remain = Math.max(0, timerState.endsAt - Date.now());
+  const s = Math.ceil(remain / 1000);
+  const hh = String(Math.floor(s / 3600)).padStart(2, '0');
+  const mm = String(Math.floor((s % 3600) / 60)).padStart(2, '0');
+  const ss = String(s % 60).padStart(2, '0');
+  const prefix = timerState.kind === 'pomodoro'
+    ? (timerState.phase === 'work' ? `作業 ${timerState.set}/${timerState.totalSets} ` : `休憩 ${timerState.set}/${timerState.totalSets} `)
+    : '';
+  return { kind: timerState.kind, label: prefix + `${hh}:${mm}:${ss}` };
+}
+function sendTimerDisplay() {
+  if (win && !win.isDestroyed()) win.webContents.send('timer:display', timerDisplay());
+}
+function notifyTimer(text, voice) {
+  if (win && !win.isDestroyed()) win.webContents.send('timer:notify', { text, voice: settings.muted ? null : voice });
+}
+function stopTimer(silent) {
+  timerState = null;
+  if (timerTick) { clearInterval(timerTick); timerTick = null; }
+  sendTimerDisplay();
+  if (!silent) notifyTimer('停止しました。', null);
+}
+function timerFire() {
+  if (!timerState) return;
+  if (gameModeActive && !timerState.gameMode) { stopTimer(true); return; }
+  if (timerState.kind === 'alarm') { notifyTimer('時間になりましたよ！', 'alarm'); stopTimer(true); return; }
+  if (timerState.kind === 'timer') { notifyTimer('時間ですよ！', 'time'); stopTimer(true); return; }
+  // pomodoro
+  if (timerState.phase === 'work') {
+    if (timerState.set >= timerState.totalSets) { notifyTimer('お疲れさまでした！全部終わりましたよ。', 'done'); stopTimer(true); return; }
+    timerState.phase = 'break';
+    timerState.endsAt = Date.now() + 5 * 60 * 1000;
+    notifyTimer('休憩の時間です。ゆっくりしてくださいね。', 'break');
+  } else {
+    timerState.set += 1;
+    timerState.phase = 'work';
+    timerState.endsAt = Date.now() + 25 * 60 * 1000;
+    notifyTimer('作業を再開しましょう！', 'work');
+  }
+  sendTimerDisplay();
+}
+function startTimerState(payload) {
+  stopTimer(true);
+  const now = new Date();
+  if (payload.kind === 'alarm') {
+    const [h, m] = String(payload.time || '00:00').split(':').map(Number);
+    const target = new Date(now); target.setHours(h || 0, m || 0, 0, 0);
+    if (target <= now) target.setDate(target.getDate() + 1);
+    timerState = { kind: 'alarm', endsAt: target.getTime(), alarmTime: payload.time || '00:00', gameMode: !!payload.gameMode };
+    notifyTimer(`アラームを ${timerState.alarmTime} に設定しました。`, null);
+  } else if (payload.kind === 'timer') {
+    const min = Math.max(1, Number(payload.minutes) || 5);
+    timerState = { kind: 'timer', endsAt: Date.now() + min * 60 * 1000, gameMode: !!payload.gameMode };
+    notifyTimer(`タイマーを ${min}分で開始しました。`, null);
+  } else {
+    timerState = { kind: 'pomodoro', phase: 'work', set: 1, totalSets: 4, endsAt: Date.now() + 25 * 60 * 1000, gameMode: !!payload.gameMode };
+    notifyTimer('ポモドーロを開始しました。25分作業です。', null);
+  }
+  timerTick = setInterval(() => {
+    if (!timerState) return;
+    if (Date.now() >= timerState.endsAt) timerFire();
+    else sendTimerDisplay();
+  }, 500);
+  sendTimerDisplay();
+}
+function openTimerWindow(kind) {
+  if (timerWin && !timerWin.isDestroyed()) { timerWin.focus(); return; }
+  timerWin = new BrowserWindow({
+    width: 360, height: 380, resizable: false, autoHideMenuBar: true,
+    icon: appIcon(), title: 'アラーム・タイマー',
+    webPreferences: { nodeIntegration: false, contextIsolation: true, preload: path.join(__dirname, 'preload.js') },
+  });
+  timerWin.loadFile(path.join(__dirname, 'timer.html'), { search: 'kind=' + kind });
+  timerWin.on('closed', () => { timerWin = null; });
+}
+ipcMain.handle('timer:start', (_e, payload) => { startTimerState(payload || {}); return true; });
+ipcMain.handle('timer:voice', async (_e, name) => {
+  if (!['time', 'break', 'work', 'done', 'alarm'].includes(name)) return null;
+  try {
+    return (await fs.promises.readFile(path.join(__dirname, 'assets', 'timer', `timer-${name}.wav`))).toString('base64');
+  } catch { return null; }
+});
+
 ipcMain.on('avatar:quick-menu', async () => {
   const menu = Menu.buildFromTemplate([
     { label: 'VRMモデル変更', click: pickCharacter },
+    {
+      label: 'アラーム・タイマー',
+      submenu: [
+        { label: 'アラーム', click: () => openTimerWindow('alarm') },
+        { label: 'タイマー', click: () => openTimerWindow('timer') },
+        { label: 'ポモドーロ', click: () => openTimerWindow('pomodoro') },
+        { label: '停止', click: () => stopTimer(false) },
+      ],
+    },
     { label: '設定画面', click: openSettingsWindow },
     { type: 'separator' },
     { label: '終了', click: () => app.quit() },

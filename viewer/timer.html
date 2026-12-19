@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>アラーム・タイマー</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:20px 22px; font:14px/1.6 "Yu Gothic UI","Hiragino Sans",sans-serif; background:#232323; color:#f2f2f2; }
+  h1 { font-size:18px; margin:0 0 14px; }
+  label { display:block; margin:12px 0 4px; color:#d8d8d8; }
+  .hint { color:#a8a8a8; font-size:12px; }
+  input { width:100%; padding:10px; border-radius:8px; border:1px solid #555; background:#1c1c1c; color:#f2f2f2; font:inherit; font-size:20px; text-align:center; }
+  .row { display:flex; gap:12px; margin-top:20px; }
+  button { flex:1; font:inherit; padding:10px 16px; border:0; border-radius:999px; background:#4a4a4a; color:#fff; cursor:pointer; }
+  button.primary { background:#5aa9e6; }
+  .check { display:flex; align-items:center; gap:8px; margin-top:16px; cursor:pointer; }
+  .check input { width:auto; }
+</style>
+</head>
+<body>
+<h1 id="title">タイマー</h1>
+<div id="alarm-field">
+  <label for="alarm-time">時刻</label>
+  <input type="time" id="alarm-time" value="00:00">
+</div>
+<div id="timer-field">
+  <label for="timer-min">分</label>
+  <input type="number" id="timer-min" value="5" min="1" max="999">
+</div>
+<div id="pomodoro-field">
+  <p>25分作業 + 5分休憩 × 4セット</p>
+  <p class="hint">作業が終わると休憩、休憩が終わると次の作業をお知らせします。</p>
+</div>
+<label class="check"><input type="checkbox" id="game-mode"> ゲームモード中も有効にする</label>
+<div class="row">
+  <button type="button" id="cancel">キャンセル</button>
+  <button type="button" id="start" class="primary">開始</button>
+</div>
+<script src="./timer.js"></script>
+</body>
+</html>

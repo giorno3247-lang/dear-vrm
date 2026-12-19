@@ -727,3 +727,22 @@ micBtn.addEventListener('click', async () => {
     if (recorder && recorder.state === 'recording') recorder.stop();
   }, 30000);
 });
+
+// Alarm / timer / pomodoro display + notifications.
+const timerDisplayEl = document.getElementById('timer-display');
+window.viewerConfig?.onTimerDisplay?.((d) => {
+  if (!d) { timerDisplayEl.style.display = 'none'; return; }
+  timerDisplayEl.textContent = d.label;
+  timerDisplayEl.style.display = 'block';
+});
+window.viewerConfig?.onTimerNotify?.(async (d) => {
+  if (!d) return;
+  showBubble(d.text);
+  setExpression('happy', 3000);
+  if (d.voice) {
+    try {
+      const b64 = await window.viewerConfig.timerVoice(d.voice);
+      if (b64) await playWavBase64(b64);
+    } catch (e) { console.warn('Timer voice failed', e); }
+  }
+});

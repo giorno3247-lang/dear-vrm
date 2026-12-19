@@ -37,6 +37,12 @@
   #mic-btn.recording { background:#e6506b; color:#fff; animation:pulse 1s infinite; }
   #mic-btn:disabled { opacity:.55; cursor:wait; }
   @keyframes pulse { 50% { opacity:.65; } }
+  #timer-display {
+    position:absolute; right:12px; bottom:56px; display:none;
+    font-size:18px; color:#243447; background:rgba(255,255,255,.92);
+    padding:6px 14px; border-radius:999px; box-shadow:0 2px 10px rgba(0,0,0,.18);
+    pointer-events:none; font-variant-numeric:tabular-nums;
+  }
   #status {
     position:absolute; left:8px; bottom:56px; max-width:90%;
     font-size:12px; line-height:1.5; color:#fff; background:rgba(0,0,0,.55);
@@ -57,6 +63,7 @@
 <div id="app"></div>
 <div id="bubble"></div>
 <div id="status">読み込み中…</div>
+<div id="timer-display"></div>
 <form id="chatbar">
   <input id="chat-input" type="text" placeholder="キャラクターに話しかける…" autocomplete="off">
   <button id="mic-btn" type="button" title="音声入力（押して話す、もう一度押して送信）">🎤</button>
