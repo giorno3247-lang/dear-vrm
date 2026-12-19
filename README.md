@@ -42,7 +42,7 @@ VRM Mateがいつまで経ってもリリースされないので自分で作り
 
 - 待機モーション以外は、ファイルが無くても起動します（その反応だけ出ません）。
 - 環境変数でも上書きできます: `MOTION_PATH` / `HANGING_MOTION_PATH` / `THINKING_MOTION_PATH` / `WAVING_MOTION_PATH` / `BASHFUL_MOTION_PATH`
-- 同梱モーションは Mixamo 由来です。公開・再配布する場合は、ライセンスに合うモーションへ差し替えてください。
+- モーションは同梱していません。Mixamo等から入手してください。
 
 ## 声（Irodori TTS）について
 
