@@ -50,7 +50,6 @@ Mixamo等から入手したFBXを、以下のファイル名で置いてくだ�
 | `Reaction01.fbx`〜`Reaction10.fbx` | ふれあい反応バリエーション（置いた分だけ順番に再生。ある場合は Greeting/Bashful より優先） |
 
 - 待機モーション以外は、ファイルが無くても起動します（その反応だけ出ません）。
-- 環境変数でも上書きできます: `MOTION_PATH` / `HANGING_MOTION_PATH` / `THINKING_MOTION_PATH` / `GREETING_MOTION_PATH` / `BASHFUL_MOTION_PATH`
 - モーションは同梱していません。Mixamo等から入手してください。
 
 ## アラーム・タイマーの音声

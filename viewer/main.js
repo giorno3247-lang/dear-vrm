@@ -50,11 +50,11 @@ function showDialog(opts) {
 // per-app --disable-gpu flicker workaround used for other Electron
 // apps on this PC; the viewer launcher does not pass --disable-gpu.
 // Escape hatches if this ever regresses:
-//   IKA_GPU_COMPOSITING=1  re-enable GPU compositing
-//   IKA_DISABLE_HW_ACCEL=1 stronger fallback (full software rendering)
-if (process.env.IKA_DISABLE_HW_ACCEL === '1') {
+//   DEAR_GPU_COMPOSITING=1  re-enable GPU compositing
+//   DEAR_DISABLE_HW_ACCEL=1 stronger fallback (full software rendering)
+if (process.env.DEAR_DISABLE_HW_ACCEL === '1' || process.env.IKA_DISABLE_HW_ACCEL === '1') {
   app.disableHardwareAcceleration();
-} else if (process.platform === 'win32' && process.env.IKA_GPU_COMPOSITING !== '1') {
+} else if (process.platform === 'win32' && process.env.DEAR_GPU_COMPOSITING !== '1' && process.env.IKA_GPU_COMPOSITING !== '1') {
   app.commandLine.appendSwitch('disable-gpu-compositing');
 }
 
