@@ -15,6 +15,7 @@ contextBridge.exposeInMainWorld('viewerConfig', {
   pickGameExe: () => ipcRenderer.invoke('settings:pick-game-exe'),
   listModels: () => ipcRenderer.invoke('models:list'),
   onSettingsChanged: (callback) => ipcRenderer.on('settings:changed', (_e, s) => callback(s)),
+  onCursor: (cb) => ipcRenderer.on('cursor:pos', (_e, p) => cb(p)),
   onChatFocus: (callback) => ipcRenderer.on('chat:focus', callback),
   onResetSummary: (callback) => ipcRenderer.on('conversation:reset-summary', callback),
   onResetFull: (callback) => ipcRenderer.on('conversation:reset-full', callback),

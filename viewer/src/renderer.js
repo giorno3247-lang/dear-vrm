@@ -297,11 +297,7 @@ let mouthLevel = 0;
 // Gaze: follow the mouse pointer with eyes/head while it is in the window.
 let pointerInWindow = false;
 let pointerNdc = { x: 0, y: 0 };
-window.addEventListener('pointermove', (e) => {
-  pointerInWindow = true;
-  pointerNdc = { x: (e.clientX / window.innerWidth) * 2 - 1, y: -(e.clientY / window.innerHeight) * 2 + 1 };
-});
-document.addEventListener('mouseleave', () => { pointerInWindow = false; });
+window.viewerConfig?.onCursor?.((p) => { pointerInWindow = true; pointerNdc = p; });
 const lookTarget = new THREE.Object3D();
 let nextBlinkAt = performance.now() + 2000;
 let blinkUntil = 0;
@@ -325,7 +321,7 @@ renderer.setAnimationLoop(() => {
         const hp = new THREE.Vector3();
         if (head) head.getWorldPosition(hp); else hp.set(0, 1.4, 0);
         const desired = pointerInWindow
-          ? new THREE.Vector3(hp.x + pointerNdc.x * 1.2, hp.y + pointerNdc.y * 0.8, hp.z + 2)
+          ? new THREE.Vector3(hp.x + pointerNdc.x * 2.2, hp.y + pointerNdc.y * 1.4, hp.z + 2)
           : new THREE.Vector3(hp.x, hp.y, hp.z + 2);
         lookTarget.position.lerp(desired, 0.12);
       }

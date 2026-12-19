@@ -197,6 +197,17 @@ function startGamePolling() {
   pollGameProcesses();
 }
 
+setInterval(() => {
+  if (!win || win.isDestroyed() || !win.isVisible()) return;
+  try {
+    const cur = screen.getCursorScreenPoint();
+    const b = win.getBounds();
+    const cx = b.x + b.width / 2, cy = b.y + b.height / 2;
+    const nx = Math.max(-1, Math.min(1, (cur.x - cx) / (b.width * 1.5)));
+    const ny = Math.max(-1, Math.min(1, -(cur.y - cy) / (b.height * 1.2)));
+    win.webContents.send('cursor:pos', { x: nx, y: ny });
+  } catch {}
+}, 50);
 ipcMain.handle('settings:get', () => publicSettings());
 ipcMain.handle('settings:save', (_event, patch) => {
   const clean = {};
