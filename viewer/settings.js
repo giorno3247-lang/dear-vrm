@@ -64,6 +64,8 @@ async function load() {
   $('temperature-value').textContent = Number(s.temperature).toFixed(2);
   $('num-ctx').value = s.numCtx;
   $('avatar-visible').checked = !!s.avatarVisible;
+  $('brightness').value = s.brightness ?? 1.2;
+  $('brightness-value').textContent = Number($('brightness').value).toFixed(2);
   $('fureai').checked = !!s.fureaiMode;
   $('click-through').checked = !!s.clickThrough;
   $('web-search').checked = s.webSearch !== false;
@@ -80,6 +82,7 @@ async function load() {
   } catch { /* Ollama not running; datalist stays empty. */ }
 }
 
+$('brightness').addEventListener('input', () => { $('brightness-value').textContent = Number($('brightness').value).toFixed(2); });
 $('temperature').addEventListener('input', () => {
   $('temperature-value').textContent = Number($('temperature').value).toFixed(2);
 });
@@ -117,6 +120,7 @@ $('save').addEventListener('click', async () => {
     temperature: Number($('temperature').value),
     numCtx: Number($('num-ctx').value),
     avatarVisible: $('avatar-visible').checked,
+    brightness: Number($('brightness').value),
     fureaiMode: $('fureai').checked,
     clickThrough: $('click-through').checked,
     webSearch: $('web-search').checked,

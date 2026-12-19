@@ -199,7 +199,9 @@ light.shadow.camera.top = 2.5; light.shadow.camera.bottom = -0.5;
 light.shadow.camera.near = 0.1; light.shadow.camera.far = 10;
 light.shadow.bias = -0.0005;
 scene.add(light);
-scene.add(new THREE.AmbientLight(0xffffff, 0.55));
+const ambient = new THREE.AmbientLight(0xffffff, 0.55);
+scene.add(ambient);
+function applyBrightness() { const b = Number.isFinite(appSettings.brightness) ? appSettings.brightness : 1.2; light.intensity = 2.2 * b; ambient.intensity = 0.55 * b; }
 // Ground shadow catcher: transparent plane that only shows the shadow.
 const ground = new THREE.Mesh(
   new THREE.PlaneGeometry(4, 4),
@@ -236,13 +238,14 @@ function applyBubblePosition() {
   );
 }
 window.viewerConfig?.getSettings?.().then((s) => {
-  if (s) { appSettings = s; applyBubblePosition(); applyChatbar(); }
+  if (s) { appSettings = s; applyBubblePosition(); applyChatbar(); applyBrightness(); }
 }).catch(() => {});
 window.viewerConfig?.onSettingsChanged?.((s) => {
   const wasGame = appSettings.gameModeActive;
   appSettings = s;
   applyBubblePosition();
   applyChatbar();
+  applyBrightness();
   if (s.gameModeActive && !wasGame) showBubble('ゲームモードです。静かにしていますね。');
   if (!s.gameModeActive && wasGame) showBubble('通常モードに戻りました！');
 });

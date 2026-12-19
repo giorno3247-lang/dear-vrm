@@ -77,6 +77,7 @@ const DEFAULT_SETTINGS = {
   weatherPlace: '東京都',
   camera: null,
   chatbarVisible: true,
+  brightness: 1.2,
   ttsEnabled: true,
   ttsUrl: 'http://127.0.0.1:8088',
   ttsVoice: 'ref',
@@ -220,6 +221,7 @@ ipcMain.handle('settings:save', (_event, patch) => {
   if (typeof patch?.vrmPath === 'string') clean.vrmPath = patch.vrmPath.trim();
   if (patch?.camera === null) clean.camera = null;
   else if (patch?.camera && Number.isFinite(patch.camera.px)) clean.camera = patch.camera;
+  if (Number.isFinite(patch?.brightness)) clean.brightness = Math.min(2, Math.max(0.3, patch.brightness));
   if (typeof patch?.weatherPlace === 'string') clean.weatherPlace = patch.weatherPlace.trim();
   if (typeof patch?.ttsEnabled === 'boolean') clean.ttsEnabled = patch.ttsEnabled;
   if (typeof patch?.ttsUrl === 'string' && patch.ttsUrl.trim()) clean.ttsUrl = patch.ttsUrl.trim().replace(/\/$/,'');
