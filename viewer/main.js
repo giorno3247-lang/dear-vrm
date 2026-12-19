@@ -119,7 +119,9 @@ try{const s=JSON.parse(require('fs').readFileSync(app.isPackaged ? path.join(app
 const motionPath = process.env.MOTION_PATH
   || path.join(motionsDir, 'Idle.fbx');
 const hangingMotionPath = process.env.HANGING_MOTION_PATH
-  || path.join(motionsDir, 'Hanging Idle.fbx');
+  || (fs.existsSync(path.join(motionsDir, 'Hanging.fbx'))
+    ? path.join(motionsDir, 'Hanging.fbx')
+    : path.join(motionsDir, 'Hanging Idle.fbx'));
 const thinkingMotionPath = process.env.THINKING_MOTION_PATH
   || path.join(motionsDir, 'Thinking.fbx');
 const wavingMotionPath = process.env.WAVING_MOTION_PATH
