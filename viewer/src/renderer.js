@@ -61,13 +61,23 @@ controls.update();
 
 let statusTimer = null;
 
-window.viewerConfig?.onResetCamera(() => {
-  camera.position.set(
-    DEFAULT_CAMERA.position.x, DEFAULT_CAMERA.position.y, DEFAULT_CAMERA.position.z,
-  );
-  controls.target.set(DEFAULT_CAMERA.target.x, DEFAULT_CAMERA.target.y, DEFAULT_CAMERA.target.z);
+function applyCamera(cam) {
+  camera.position.set(cam.px, cam.py, cam.pz);
+  controls.target.set(cam.tx, cam.ty, cam.tz);
   controls.update();
+}
+const defaultCam = () => ({ px: DEFAULT_CAMERA.position.x, py: DEFAULT_CAMERA.position.y, pz: DEFAULT_CAMERA.position.z, tx: DEFAULT_CAMERA.target.x, ty: DEFAULT_CAMERA.target.y, tz: DEFAULT_CAMERA.target.z });
+window.viewerConfig?.getSettings?.().then((s) => { if (s?.camera) applyCamera(s.camera); }).catch(() => {});
+window.viewerConfig?.onSaveCamera?.(async () => {
+  const cam = { px: camera.position.x, py: camera.position.y, pz: camera.position.z, tx: controls.target.x, ty: controls.target.y, tz: controls.target.z };
+  await window.viewerConfig.saveSettings({ camera: cam });
+  showBubble('カメラ位置を保存しました。');
 });
+window.viewerConfig?.onResetCamera(async () => {
+  const s = await window.viewerConfig.getSettings().catch(() => null);
+  applyCamera(s?.camera || defaultCam());
+});
+window.viewerConfig?.onInitCamera?.(() => applyCamera(defaultCam()));
 renderer.domElement.style.cursor = 'grab';
 renderer.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
 renderer.domElement.addEventListener('pointerdown', () => {

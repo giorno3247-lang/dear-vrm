@@ -75,6 +75,7 @@ const DEFAULT_SETTINGS = {
   systemPrompt: DEFAULT_SYSTEM_PROMPT,
   vrmPath: '',
   weatherPlace: '東京都',
+  camera: null,
   ttsEnabled: true,
   ttsUrl: 'http://127.0.0.1:8088',
   ttsVoice: 'ref',
@@ -216,6 +217,8 @@ ipcMain.handle('settings:save', (_event, patch) => {
   if (Number.isFinite(patch?.numCtx)) clean.numCtx = Math.min(131072, Math.max(512, Math.round(patch.numCtx)));
   if (typeof patch?.systemPrompt === 'string') clean.systemPrompt = patch.systemPrompt;
   if (typeof patch?.vrmPath === 'string') clean.vrmPath = patch.vrmPath.trim();
+  if (patch?.camera === null) clean.camera = null;
+  else if (patch?.camera && Number.isFinite(patch.camera.px)) clean.camera = patch.camera;
   if (typeof patch?.weatherPlace === 'string') clean.weatherPlace = patch.weatherPlace.trim();
   if (typeof patch?.ttsEnabled === 'boolean') clean.ttsEnabled = patch.ttsEnabled;
   if (typeof patch?.ttsUrl === 'string' && patch.ttsUrl.trim()) clean.ttsUrl = patch.ttsUrl.trim().replace(/\/$/,'');
@@ -815,8 +818,16 @@ function rebuildTrayMenu() {
           click: (item) => applySettings({ clickThrough: item.checked }),
         },
         {
-          label: 'カメラ位置をリセット',
+          label: 'カメラ位置を保存',
+          click: () => { if (win) win.webContents.send('camera:save'); },
+        },
+        {
+          label: 'カメラ位置をリセット（保存位置に戻る）',
           click: () => { if (win) win.webContents.send('camera:reset'); },
+        },
+        {
+          label: 'カメラ位置を初期化',
+          click: () => { applySettings({ camera: null }); if (win) win.webContents.send('camera:init'); },
         },
       ],
     },
