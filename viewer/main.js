@@ -124,8 +124,10 @@ const hangingMotionPath = process.env.HANGING_MOTION_PATH
     : path.join(motionsDir, 'Hanging Idle.fbx'));
 const thinkingMotionPath = process.env.THINKING_MOTION_PATH
   || path.join(motionsDir, 'Thinking.fbx');
-const wavingMotionPath = process.env.WAVING_MOTION_PATH
-  || path.join(motionsDir, 'Waving.fbx');
+const wavingMotionPath = process.env.GREETING_MOTION_PATH || process.env.WAVING_MOTION_PATH
+  || (fs.existsSync(path.join(motionsDir, 'Greeting.fbx'))
+    ? path.join(motionsDir, 'Greeting.fbx')
+    : path.join(motionsDir, 'Waving.fbx'));
 const bashfulMotionPath = process.env.BASHFUL_MOTION_PATH
   || path.join(motionsDir, 'Bashful.fbx');
 // Startup diagnostics: installed-build failures are otherwise invisible.

@@ -45,12 +45,12 @@ Mixamo等から入手したFBXを、以下のファイル名で置いてくだ�
 | `Idle02.fbx`〜`Idle10.fbx` | 待機バリエーション（置いた分だけ、時々ランダムに再生） |
 | `Hanging.fbx`（旧名 `Hanging Idle.fbx` も可） | ドラッグで持ち上げている間 |
 | `Thinking.fbx` | LLMが考えている間 |
-| `Waving.fbx` | ふれあい（左クリック）反応 |
+| `Greeting.fbx`（旧名 `Waving.fbx` も可） | ふれあい（左クリック）反応 |
 | `Bashful.fbx` | ふれあい（左クリック）反応 |
-| `Reaction01.fbx`〜`Reaction10.fbx` | ふれあい反応バリエーション（置いた分だけ順番に再生。ある場合は Waving/Bashful より優先） |
+| `Reaction01.fbx`〜`Reaction10.fbx` | ふれあい反応バリエーション（置いた分だけ順番に再生。ある場合は Greeting/Bashful より優先） |
 
 - 待機モーション以外は、ファイルが無くても起動します（その反応だけ出ません）。
-- 環境変数でも上書きできます: `MOTION_PATH` / `HANGING_MOTION_PATH` / `THINKING_MOTION_PATH` / `WAVING_MOTION_PATH` / `BASHFUL_MOTION_PATH`
+- 環境変数でも上書きできます: `MOTION_PATH` / `HANGING_MOTION_PATH` / `THINKING_MOTION_PATH` / `GREETING_MOTION_PATH` / `BASHFUL_MOTION_PATH`
 - モーションは同梱していません。Mixamo等から入手してください。
 
 ## アラーム・タイマーの音声
