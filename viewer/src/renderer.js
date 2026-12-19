@@ -199,10 +199,10 @@ const endAvatarDrag = (e) => {
     if (moved < 6 && performance.now() - leftClickCandidate.time < 500) playReaction();
   }
   leftClickCandidate = null;
-  if (!draggingAvatar) controls.enabled = true;
   pendingDrag = null;
   lastScreen = null;
   setDragging(false);
+  controls.enabled = true;
 };
 window.addEventListener('pointerup', endAvatarDrag);
 window.addEventListener('pointercancel', endAvatarDrag);
