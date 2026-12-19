@@ -126,6 +126,7 @@ renderer.domElement.addEventListener('pointerdown', (e) => {
   );
   raycaster.setFromCamera(ndc, camera);
   if (raycaster.intersectObject(currentVrm.scene, true).length > 0) {
+    controls.enabled = false;
     leftClickCandidate = { x: e.screenX, y: e.screenY, time: performance.now() };
     pendingDrag = { x: e.screenX, y: e.screenY, pointerId: e.pointerId };
     clearTimeout(dragTimer);
@@ -198,6 +199,7 @@ const endAvatarDrag = (e) => {
     if (moved < 6 && performance.now() - leftClickCandidate.time < 500) playReaction();
   }
   leftClickCandidate = null;
+  if (!draggingAvatar) controls.enabled = true;
   pendingDrag = null;
   lastScreen = null;
   setDragging(false);
