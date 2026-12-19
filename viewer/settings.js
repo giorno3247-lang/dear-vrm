@@ -75,7 +75,7 @@ async function load() {
   $('vroid-client-id').value = s.vroidClientId || '';
   $('vroid-client-secret').value = s.vroidClientSecret || '';
   $('vroid-status').textContent = s.vroidConnected ? 'ログイン済みです。' : '未ログインです。';
-  if (s.vroidEmbedded) { $('vroid-hint').textContent = 'pixiv IDでログインするだけで使えます。'; document.querySelectorAll('#vroid-section label[for^="vroid-client"], #vroid-client-id, #vroid-client-secret').forEach((el)=>el.style.display='none'); }
+  if (s.vroidEmbedded) { $('vroid-hint').textContent = '利用にはpixiv IDが必要です。「VRoid Hubにログイン」を押すとブラウザが起動するので、pixiv IDでログインして連携を許可してください。'; document.querySelectorAll('#vroid-section label[for^="vroid-client"], #vroid-client-id, #vroid-client-secret').forEach((el)=>el.style.display='none'); }
   $('web-search').checked = s.webSearch !== false;
   document.querySelectorAll('input[name="bubblePosition"]').forEach((radio) => {
     radio.checked = radio.value === (s.bubblePosition || 'top');
