@@ -5,6 +5,7 @@
 VRM Mateがいつまで経ってもリリースされないので自分で作りました。  
 
 - VRMモデル: 設定画面で .vrm ファイルを選択（空欄なら character.vrm、再起動で反映）
+- VRM形式の3Dモデルファイル、FBX形式のモーションファイルは含まれていません。自身で用意してください。
 - 人格・口調: 設定画面のシステムプロンプトで自由に変更
 - LLM: Ollama（既定 gemma3:4b）、モデル・temperature・num_ctx 変更可
 - 音声: Irodori TTS（任意）、Whisper 音声入力（任意）
