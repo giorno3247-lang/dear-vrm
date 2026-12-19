@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>クレジット</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 20px 22px;
+    font: 14px/1.7 "Yu Gothic UI", "Hiragino Sans", sans-serif;
+    background: #232323; color: #f2f2f2;
+  }
+  h1 { font-size: 20px; margin: 0 0 2px; }
+  .sub { color: #b8b8b8; margin: 0 0 18px; font-size: 13px; }
+  section {
+    background: #2e2e2e; border: 1px solid #454545; border-radius: 12px;
+    padding: 14px 18px; margin-bottom: 14px;
+  }
+  h2 { font-size: 15px; margin: 0 0 8px; }
+  ul { margin: 0; padding-left: 18px; }
+  .hint { color: #a8a8a8; font-size: 12px; }
+</style>
+</head>
+<body>
+<h1>local-vrm-agent</h1>
+<p class="sub">バージョン <span id="version"></span></p>
+
+<section>
+  <h2>使っているもの</h2>
+  <ul>
+    <li>Electron（MIT License）</li>
+    <li>three.js（MIT License）</li>
+    <li>@pixiv/three-vrm（MIT License）</li>
+    <li>Zen Maru Gothic（SIL Open Font License 1.1）</li>
+  </ul>
+</section>
+
+<section>
+  <h2>連携・データ</h2>
+  <ul>
+    <li>VRoid Hub API（ピクシブ株式会社）</li>
+    <li>天気データ: Open-Meteo（CC BY 4.0）</li>
+    <li>ウェブ検索: Bing / DuckDuckGo</li>
+  </ul>
+</section>
+
+<section>
+  <h2>任意の外部ツール</h2>
+  <ul>
+    <li>Ollama / Gemma（会話）</li>
+    <li>Irodori TTS（読み上げ）</li>
+    <li>faster-whisper（音声入力）</li>
+  </ul>
+  <p class="hint">VRMモデルファイルとモーションFBX、アラーム音声は同梱していません。各自で用意してください。</p>
+</section>
+
+<script>
+  document.getElementById('version').textContent =
+    new URLSearchParams(location.search).get('v') || '';
+</script>
+</body>
+</html>

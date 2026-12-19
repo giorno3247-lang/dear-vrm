@@ -1218,8 +1218,21 @@ function rebuildTrayMenu() {
     { label: '再起動', click: () => { app.relaunch(); app.quit(); } },
     { label: '終了', click: () => app.quit() },
     { type: 'separator' },
+    { label: 'クレジット', click: openCreditsWindow },
     { label: 'local-vrm-agent v' + app.getVersion(), enabled: false },
   ]));
+}
+
+let creditsWin = null;
+function openCreditsWindow() {
+  if (creditsWin && !creditsWin.isDestroyed()) { creditsWin.focus(); return; }
+  creditsWin = new BrowserWindow({
+    width: 440, height: 560, title: 'クレジット',
+    icon: appIcon(), autoHideMenuBar: true, alwaysOnTop: true,
+    webPreferences: { nodeIntegration: false, contextIsolation: true },
+  });
+  creditsWin.loadFile(path.join(__dirname, 'credits.html'), { search: 'v=' + app.getVersion() });
+  creditsWin.on('closed', () => { creditsWin = null; });
 }
 
 function createTray() {
