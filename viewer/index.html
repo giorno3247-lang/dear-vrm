@@ -4,14 +4,15 @@
 <meta charset="utf-8">
 <title>キャラクター VRMビューワ</title>
 <style>
-  @font-face { font-family:'Cherry Bomb One'; src:url('./assets/fonts/CherryBombOne-Regular.ttf') format('truetype'); }
-  body, input, button { font-family:'Cherry Bomb One', sans-serif; }
+  @font-face { font-family:'Zen Maru Gothic'; src:url('./assets/fonts/ZenMaruGothic-Regular.ttf') format('truetype'); }
+  @font-face { font-family:'Zen Maru Gothic'; font-weight:bold; src:url('./assets/fonts/ZenMaruGothic-Bold.ttf') format('truetype'); }
+  body, input, button { font-family:'Zen Maru Gothic', sans-serif; }
   html, body { margin:0; padding:0; width:100%; height:100%; overflow:hidden; background:transparent; }
   #app { width:100%; height:100%; background:transparent; }
   #app canvas { display:block; background:transparent; }
   #bubble {
     position:absolute; left:12px; right:12px; top:12px; max-height:180px; overflow-y:auto;
-    font:15px/1.6 'Cherry Bomb One', sans-serif; color:#243447; background:rgba(255,255,255,.92);
+    font:15px/1.6 'Zen Maru Gothic', sans-serif; color:#243447; background:rgba(255,255,255,.92);
     padding:10px 12px; border-radius:14px; box-shadow:0 2px 10px rgba(0,0,0,.18);
     white-space:pre-wrap; word-break:break-word; display:none;
   }
@@ -20,12 +21,12 @@
     position:absolute; left:8px; right:8px; bottom:8px; display:flex; gap:6px;
   }
   #chat-input {
-    flex:1; min-width:0; font:14px 'Cherry Bomb One', sans-serif; padding:9px 11px;
+    flex:1; min-width:0; font:14px 'Zen Maru Gothic', sans-serif; padding:9px 11px;
     border:1px solid rgba(90,140,180,.55); border-radius:999px; outline:none;
     background:rgba(255,255,255,.94); color:#243447;
   }
   #chat-send {
-    font:14px 'Cherry Bomb One', sans-serif; padding:9px 14px; border:0; border-radius:999px;
+    font:14px 'Zen Maru Gothic', sans-serif; padding:9px 14px; border:0; border-radius:999px;
     background:#5aa9e6; color:#fff; cursor:pointer;
   }
   #chat-send:disabled { opacity:.55; cursor:wait; }
