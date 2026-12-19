@@ -33,10 +33,10 @@
   ${EndIf}
 !macroend
 
-; Finish page with a desktop-shortcut checkbox. The shortcut is created
-; during install; the checkbox decides whether it stays. Its initial
-; state follows whether the shortcut currently exists, so updates do
-; not resurrect a shortcut the user deleted.
+; Finish page with a desktop-shortcut checkbox. The shortcut is not
+; created during install (createDesktopShortcut: false); checking the
+; box creates it. Its initial state follows whether the shortcut
+; already exists, so updates do not resurrect a deleted shortcut.
 !macro customFinishPage
   !ifndef HIDE_RUN_AFTER_FINISH
     Function StartApp

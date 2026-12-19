@@ -37,7 +37,8 @@
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "include": "build/installer.nsh",
-      "selectPerMachineByDefault": true
+      "selectPerMachineByDefault": true,
+      "createDesktopShortcut": false
     },
     "extraResources": [
       {
