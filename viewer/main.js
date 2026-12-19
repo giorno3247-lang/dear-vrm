@@ -284,7 +284,11 @@ ipcMain.handle('settings:pick-vrm', async () => {
 });
 async function pickCharacter() {
   const r = await dialog.showOpenDialog({ title: 'VRMモデルを選ぶ', properties: ['openFile'], filters: [{ name: 'VRM', extensions: ['vrm'] }] });
-  if (!r.canceled && r.filePaths[0]) applySettings({ vrmPath: r.filePaths[0], vroidModelId: '' });
+  if (!r.canceled && r.filePaths[0]) {
+    applySettings({ vrmPath: r.filePaths[0], vroidModelId: '' });
+    const { response } = await dialog.showMessageBox({ type: 'info', title: 'VRMモデル変更', message: 'モデルを変更しました。再起動しますか？', buttons: ['再起動する', '後で'], defaultId: 0, cancelId: 1 });
+    if (response === 0) { app.relaunch(); app.quit(); }
+  }
 }
 
 // ---- Alarm / timer / pomodoro ----
