@@ -124,7 +124,7 @@ Mixamo等から入手したFBXを、以下のファイル名で置いてくだ�
 - seed は音声合成のシード値です。同じ数字だと声の出方が安定し、変えると抑揚や雰囲気が少し変わります。
 - OpenAI互換の読み上げAPI（`/v1/audio/speech`）を持つサーバーなら、Irodori TTS以外でも接続できます。例：irodori-cpu（CPUのみで動作。WindowsではWSL2経由）
 - 派生モデルは、Irodori-TTS-Serverが読み込むモデルを差し替える形で使えます。
-- chibi-tts のようなAPIサーバーの形ではないものは、そのままでは接続できません。
+- chibi-tts のようなAPIサーバーの形ではないものは使えません。
 
 ## LLM（Ollama）について
 
