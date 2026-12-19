@@ -3,7 +3,7 @@
     "@pixiv/three-vrm": "^3.4.1",
     "three": "^0.180.0"
   },
-  "description": "Dear VRM: VRMモデルをデスクトップ上に常駐させて話せる、Windows向けアプリケーション。",
+  "description": "Dear VRM: a desktop VRM character you can chat with",
   "devDependencies": {
     "electron": "^38.0.0",
     "electron-builder": "^26.18.0"
