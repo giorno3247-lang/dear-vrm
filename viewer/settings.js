@@ -160,6 +160,13 @@ async function loadVroidModels() {
       const row = document.createElement('div');
       row.className = 'row';
       row.style.marginTop = '6px';
+      if (m.thumb) {
+        const img = document.createElement('img');
+        img.src = m.thumb;
+        img.style.width = '48px'; img.style.height = '48px';
+        img.style.objectFit = 'cover'; img.style.borderRadius = '8px';
+        row.appendChild(img);
+      }
       const name = document.createElement('span');
       name.textContent = m.name;
       name.style.flex = '1';
