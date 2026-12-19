@@ -590,6 +590,7 @@ async function speakFureai(index) {
   await playWavBase64(b64);
 }
 async function speakReply(reply) {
+  clearTimeout(bubbleTimer);
   const token = ++speakToken;
   stopCurrentAudio();
   const sentences = splitSentences(reply);
@@ -602,7 +603,7 @@ async function speakReply(reply) {
     if (b64) await playWavBase64(b64);
     if (token !== speakToken) return;
   }
-  scheduleBubbleFade(10000);
+  scheduleBubbleFade(5000);
 }
 for (const el of [bubbleEl, chatForm]) {
   el.addEventListener('pointerdown', (e) => e.stopPropagation());
