@@ -47,6 +47,7 @@ Mixamo等から入手したFBXを、以下のファイル名で置いてくだ�
 | `Thinking.fbx` | LLMが考えている間 |
 | `Waving.fbx` | ふれあい（左クリック）反応 |
 | `Bashful.fbx` | ふれあい（左クリック）反応 |
+| `Reaction01.fbx`〜`Reaction10.fbx` | ふれあい反応バリエーション（置いた分だけ順番に再生。ある場合は Waving/Bashful より優先） |
 
 - 待機モーション以外は、ファイルが無くても起動します（その反応だけ出ません）。
 - 環境変数でも上書きできます: `MOTION_PATH` / `HANGING_MOTION_PATH` / `THINKING_MOTION_PATH` / `WAVING_MOTION_PATH` / `BASHFUL_MOTION_PATH`

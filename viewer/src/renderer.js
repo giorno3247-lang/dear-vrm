@@ -12,6 +12,7 @@ const hangingUrl = params.get('hanging');
 const thinkingUrl = params.get('thinking');
 const wavingUrl = params.get('waving');
 const bashfulUrl = params.get('bashful');
+const reactionUrls = (params.get('reactions') || '').split('|').filter(Boolean);
 const statusEl = document.getElementById('status');
 const setStatus = (text) => { statusEl.textContent = text; };
 
@@ -155,7 +156,7 @@ const FUREAI_LINES = [
 ];
 let fureaiIndex = 0;
 function playReaction() {
-  const actions = [wavingAction, bashfulAction].filter(Boolean);
+  const actions = reactionActions.length ? reactionActions : [wavingAction, bashfulAction].filter(Boolean);
   if (actions.length) {
     reactionAction = actions[fureaiIndex % actions.length];
     reactionUntil = performance.now() + 2500;
@@ -259,6 +260,7 @@ let thinking = false;
 let wavingAction = null;
 let bashfulAction = null;
 let reactionAction = null;
+let reactionActions = [];
 let reactionUntil = 0;
 // Live settings pushed from the main process (tray / settings window).
 let appSettings = { fureaiMode: false, gameModeActive: false, bubblePosition: 'top' };
@@ -353,6 +355,14 @@ async function init() {
         action.setLoop(THREE.LoopRepeat, Infinity);
         assign(action);
       } catch (e) { console.warn('Reaction motion failed', e); }
+    }
+    for (const url of reactionUrls) {
+      try {
+        const clip3 = await loadMixamoAnimation(url, vrm);
+        const action = mixer.clipAction(clip3);
+        action.setLoop(THREE.LoopRepeat, Infinity);
+        reactionActions.push(action);
+      } catch (e) { console.warn('Reaction variant failed', e); }
     }
     updateMotion();
     statusEl.style.display = 'none';

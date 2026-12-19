@@ -1083,6 +1083,11 @@ function createWindow() {
     if (fs.existsSync(f)) idleUrls.push(fileUrl(f));
     else if (i === 1 && fs.existsSync(motionPath)) idleUrls.push(fileUrl(motionPath));
   }
+  const reactionUrls = [];
+  for (let i = 1; i <= 10; i++) {
+    const f = path.join(motionsDir, 'Reaction' + String(i).padStart(2, '0') + '.fbx');
+    if (fs.existsSync(f)) reactionUrls.push(fileUrl(f));
+  }
   const query = new URLSearchParams({
     vrm: fileUrl(vrmPath),
     motion: fileUrl(motionPath),
@@ -1091,6 +1096,7 @@ function createWindow() {
     thinking: fileUrl(thinkingMotionPath),
     waving: fileUrl(wavingMotionPath),
     bashful: fileUrl(bashfulMotionPath),
+    reactions: reactionUrls.join('|'),
   });
   win.webContents.on('console-message', (_e, level, message) => { if (level >= 2) debugLog('console: ' + String(message).slice(0, 500)); });
   win.webContents.on('did-fail-load', (_e, code, desc, url) => debugLog('did-fail-load ' + code + ' ' + desc + ' ' + url));
