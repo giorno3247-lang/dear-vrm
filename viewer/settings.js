@@ -68,6 +68,9 @@ async function load() {
   $('brightness-value').textContent = Number($('brightness').value).toFixed(2);
   $('fureai').checked = !!s.fureaiMode;
   $('click-through').checked = !!s.clickThrough;
+  $('shadow').checked = s.shadow !== false;
+  $('always-on-top').checked = s.alwaysOnTop !== false;
+  $('muted').checked = !!s.muted;
   $('web-search').checked = s.webSearch !== false;
   document.querySelectorAll('input[name="bubblePosition"]').forEach((radio) => {
     radio.checked = radio.value === (s.bubblePosition || 'top');
@@ -123,6 +126,9 @@ $('save').addEventListener('click', async () => {
     brightness: Number($('brightness').value),
     fureaiMode: $('fureai').checked,
     clickThrough: $('click-through').checked,
+    shadow: $('shadow').checked,
+    alwaysOnTop: $('always-on-top').checked,
+    muted: $('muted').checked,
     webSearch: $('web-search').checked,
     bubblePosition: document.querySelector('input[name="bubblePosition"]:checked')?.value || 'top',
   });

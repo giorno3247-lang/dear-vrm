@@ -79,6 +79,9 @@ const DEFAULT_SETTINGS = {
   chatbarVisible: true,
   brightness: 1.2,
   windowSize: 'medium',
+  shadow: true,
+  alwaysOnTop: true,
+  muted: false,
   ttsEnabled: true,
   ttsUrl: 'http://127.0.0.1:8088',
   ttsVoice: 'ref',
@@ -131,6 +134,7 @@ function applySettings(patch) {
       // Keep bottom-right corner anchored so she stays in place.
       win.setBounds({ x: b.x + b.width - width, y: b.y + b.height - height, width, height });
     }
+    win.setAlwaysOnTop(settings.alwaysOnTop !== false, 'screen-saver');
     win.setIgnoreMouseEvents(settings.clickThrough || gameModeActive, { forward: true });
     if (settings.avatarVisible) { if (!win.isVisible()) win.show(); }
     else if (win.isVisible()) win.hide();
@@ -244,7 +248,7 @@ ipcMain.handle('settings:save', (_event, patch) => {
       .filter((g) => g && typeof g.exe === 'string' && g.exe.trim())
       .map((g) => ({ name: String(g.name || g.exe).trim(), exe: g.exe.trim() }));
   }
-  for (const key of ['avatarVisible', 'clickThrough', 'fureaiMode', 'webSearch', 'chatbarVisible']) {
+  for (const key of ['avatarVisible', 'clickThrough', 'fureaiMode', 'webSearch', 'chatbarVisible', 'shadow', 'alwaysOnTop', 'muted']) {
     if (typeof patch?.[key] === 'boolean') clean[key] = patch[key];
   }
   applySettings(clean);
@@ -552,7 +556,7 @@ ipcMain.handle('tts:speak', async (_event, text) => {
     .replaceAll('です', 'です')
     .replaceAll('じゃないですか', 'じゃないですか')
     .trim();
-  if (!input || settings.ttsEnabled === false) return null;
+  if (!input || settings.ttsEnabled === false || settings.muted) return null;
   const res = await fetch((IRODORI_URL || settings.ttsUrl || 'http://127.0.0.1:8088') + '/v1/audio/speech', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -714,7 +718,7 @@ function createWindow() {
       preload: path.join(__dirname, 'preload.js'),
     },
   });
-  win.setAlwaysOnTop(true, 'screen-saver');
+  win.setAlwaysOnTop(settings.alwaysOnTop !== false, 'screen-saver');
   win.setIgnoreMouseEvents(settings.clickThrough || gameModeActive, { forward: true });
   const idleUrls = [];
   for (let i = 1; i <= 10; i++) {
@@ -851,6 +855,25 @@ function rebuildTrayMenu() {
           checked: settings.clickThrough,
           click: (item) => applySettings({ clickThrough: item.checked }),
         },
+        {
+          label: '影',
+          type: 'checkbox',
+          checked: settings.shadow !== false,
+          click: (item) => applySettings({ shadow: item.checked }),
+        },
+        {
+          label: '最前面に表示',
+          type: 'checkbox',
+          checked: settings.alwaysOnTop !== false,
+          click: (item) => applySettings({ alwaysOnTop: item.checked }),
+        },
+        {
+          label: 'ミュート',
+          type: 'checkbox',
+          checked: !!settings.muted,
+          click: (item) => applySettings({ muted: item.checked }),
+        },
+        { type: 'separator' },
         {
           label: 'カメラ位置を保存',
           click: () => { if (win) win.webContents.send('camera:save'); },

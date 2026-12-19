@@ -225,6 +225,7 @@ const ground = new THREE.Mesh(
 ground.position.set(0, 1, -0.55);
 ground.receiveShadow = true;
 scene.add(ground);
+function applyShadow() { ground.visible = appSettings.shadow !== false; light.castShadow = appSettings.shadow !== false; }
 
 let mixer = null;
 let currentVrm = null;
@@ -253,7 +254,7 @@ function applyBubblePosition() {
   );
 }
 window.viewerConfig?.getSettings?.().then((s) => {
-  if (s) { appSettings = s; applyBubblePosition(); applyChatbar(); applyBrightness(); }
+  if (s) { appSettings = s; applyBubblePosition(); applyChatbar(); applyBrightness(); applyShadow(); }
 }).catch(() => {});
 window.viewerConfig?.onSettingsChanged?.((s) => {
   const wasGame = appSettings.gameModeActive;
@@ -261,6 +262,7 @@ window.viewerConfig?.onSettingsChanged?.((s) => {
   applyBubblePosition();
   applyChatbar();
   applyBrightness();
+  applyShadow();
   if (s.gameModeActive && !wasGame) showBubble('ゲームモードです。静かにしていますね。');
   if (!s.gameModeActive && wasGame) showBubble('通常モードに戻りました！');
 });
