@@ -74,6 +74,11 @@ const DEFAULT_SETTINGS = {
   numCtx: 4096,
   systemPrompt: DEFAULT_SYSTEM_PROMPT,
   vrmPath: '',
+  weatherPlace: '東京都',
+  ttsEnabled: true,
+  ttsUrl: 'http://127.0.0.1:8088',
+  ttsVoice: 'ref',
+  ttsSeed: 3,
   // 'auto' (EXE/VRAM detection) | 'on' (forced) | 'off' (forced)
   gameMode: 'auto',
   // VRAM thresholds for game detection (GB, other apps' usage).
@@ -200,6 +205,11 @@ ipcMain.handle('settings:save', (_event, patch) => {
   if (Number.isFinite(patch?.numCtx)) clean.numCtx = Math.min(131072, Math.max(512, Math.round(patch.numCtx)));
   if (typeof patch?.systemPrompt === 'string') clean.systemPrompt = patch.systemPrompt;
   if (typeof patch?.vrmPath === 'string') clean.vrmPath = patch.vrmPath.trim();
+  if (typeof patch?.weatherPlace === 'string') clean.weatherPlace = patch.weatherPlace.trim();
+  if (typeof patch?.ttsEnabled === 'boolean') clean.ttsEnabled = patch.ttsEnabled;
+  if (typeof patch?.ttsUrl === 'string' && patch.ttsUrl.trim()) clean.ttsUrl = patch.ttsUrl.trim().replace(/\/$/,'');
+  if (typeof patch?.ttsVoice === 'string' && patch.ttsVoice.trim()) clean.ttsVoice = patch.ttsVoice.trim();
+  if (Number.isFinite(patch?.ttsSeed)) clean.ttsSeed = Math.round(patch.ttsSeed);
   if (['auto', 'on', 'off'].includes(patch?.gameMode)) clean.gameMode = patch.gameMode;
   if (['top', 'bottom'].includes(patch?.bubblePosition)) clean.bubblePosition = patch.bubblePosition;
   if (Number.isFinite(patch?.vramThresholdOnGB)) clean.vramThresholdOnGB = Math.max(0, patch.vramThresholdOnGB);
@@ -255,7 +265,7 @@ function buildQuery(text) {
   // tenki.jp / Weathernews; appending today's date instead made
   // calendar sites dominate (tested 2026-12-19).
   if (/天気|気温|降水/.test(raw) && !/[都道府県市区町村]/.test(raw)) {
-    return '伊豆市 天気予報' + (/明日/.test(raw) ? ' 明日' : '');
+    return ((settings.weatherPlace||'東京都') + ' 天気予報') + (/明日/.test(raw) ? ' 明日' : '');
   }
   const q = raw
     .replace(/調べて|検索して|ググって|教えて|ください|お願い/g, ' ')
@@ -348,7 +358,7 @@ async function webSearch(query) {
 // Open-Meteo (free, no API key). Default place is Izu City; a place
 // named in the question is geocoded via Open-Meteo's geocoding API.
 const WEATHER_TRIGGER = /天気|気温|降水|雨降|雨が降|傘.*いる|晴れ|曇り|雪が降|最高気温|最低気温/;
-const DEFAULT_PLACE = { name: '伊豆市', latitude: 34.98, longitude: 138.95 };
+const DEFAULT_PLACE = { name: '東京都', latitude: 35.68, longitude: 139.69 };
 const WMO_CODES = {
   0: '快晴', 1: '晴れ', 2: '晴れ時々曇り', 3: '曇り',
   45: '霧', 48: '霧氷を伴う霧',
@@ -369,7 +379,16 @@ async function resolvePlace(text) {
   // administrative suffix. No match (or Izu itself) = default.
   const m = String(text).match(/([^\s、。！？]{2,12}?[都道府県市区町村])(?:の|は|、)/);
   const name = m && m[1].replace(/^(今日|明日|明後日|今|現在)の?/, '');
-  if (!name || name.includes('伊豆')) return DEFAULT_PLACE;
+  const fallbackName = (settings.weatherPlace || '').trim();
+  if (!name) {
+    if (!fallbackName) return DEFAULT_PLACE;
+    try {
+      const r = await fetchWithTimeout('https://geocoding-api.open-meteo.com/v1/search?count=1&language=ja&countryCode=JP&name=' + encodeURIComponent(fallbackName));
+      const hit = r.ok ? (await r.json())?.results?.[0] : null;
+      if (hit) return { name: hit.name || fallbackName, latitude: hit.latitude, longitude: hit.longitude };
+    } catch {}
+    return DEFAULT_PLACE;
+  }
   try {
     const res = await fetchWithTimeout(
       'https://geocoding-api.open-meteo.com/v1/search?count=1&language=ja&countryCode=JP&name='
@@ -489,22 +508,22 @@ ipcMain.handle('chat:summarize', async (_event, history) => {
   return data?.message?.content?.trim() || '';
 });
 
-const IRODORI_URL = process.env.IRODORI_URL || 'http://127.0.0.1:8088';
+const IRODORI_URL = process.env.IRODORI_URL || null;
 ipcMain.handle('tts:speak', async (_event, text) => {
   const input = String(text || '')
     .replaceAll('です', 'です')
     .replaceAll('じゃないですか', 'じゃないですか')
     .trim();
-  if (!input) return null;
-  const res = await fetch(IRODORI_URL + '/v1/audio/speech', {
+  if (!input || settings.ttsEnabled === false) return null;
+  const res = await fetch((IRODORI_URL || settings.ttsUrl || 'http://127.0.0.1:8088') + '/v1/audio/speech', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       model: 'irodori-tts',
       input,
-      voice: 'ref',
+      voice: settings.ttsVoice || 'ref',
       response_format: 'wav',
-      irodori: { seed: 3 },
+      irodori: { seed: Number.isFinite(settings.ttsSeed) ? settings.ttsSeed : 3 },
     }),
   });
   if (!res.ok) throw new Error('Irodori HTTP ' + res.status);

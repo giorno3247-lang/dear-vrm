@@ -54,6 +54,11 @@ async function load() {
   $('vram-off').value = s.vramThresholdOffGB;
   $('system-prompt').value = s.systemPrompt || '';
   $('vrm-path').value = s.vrmPath || '';
+  $('weather-place').value = s.weatherPlace || '';
+  $('tts-enabled').checked = s.ttsEnabled !== false;
+  $('tts-url').value = s.ttsUrl || '';
+  $('tts-voice').value = s.ttsVoice || '';
+  $('tts-seed').value = s.ttsSeed ?? 3;
   $('model').value = s.model || '';
   $('temperature').value = s.temperature;
   $('temperature-value').textContent = Number(s.temperature).toFixed(2);
@@ -103,6 +108,11 @@ $('save').addEventListener('click', async () => {
     vramThresholdOffGB: Number($('vram-off').value),
     systemPrompt: $('system-prompt').value,
     vrmPath: $('vrm-path').value,
+    weatherPlace: $('weather-place').value,
+    ttsEnabled: $('tts-enabled').checked,
+    ttsUrl: $('tts-url').value,
+    ttsVoice: $('tts-voice').value,
+    ttsSeed: Number($('tts-seed').value),
     model: $('model').value,
     temperature: Number($('temperature').value),
     numCtx: Number($('num-ctx').value),
