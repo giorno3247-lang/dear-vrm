@@ -135,6 +135,21 @@
 </section>
 
 <section>
+  <h2>🎤 音声入力（Whisper）</h2>
+  <label for="whisper-model">モデル</label>
+  <select id="whisper-model">
+    <option value="tiny">tiny（75MB・速い）</option>
+    <option value="base">base（142MB・標準）</option>
+    <option value="small">small（466MB・高精度）</option>
+  </select>
+  <div class="row" style="margin-top:12px">
+    <button type="button" id="whisper-download">モデルをダウンロード</button>
+    <button type="button" id="whisper-delete">モデルを削除</button>
+  </div>
+  <p class="hint" id="whisper-status"></p>
+</section>
+
+<section>
   <h2>🌦 天気</h2>
   <label for="weather-place">天気のデフォルト地域</label>
   <input type="text" id="weather-place" placeholder="例: 東京都">

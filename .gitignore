@@ -12,3 +12,4 @@ viewer/settings.json
 viewer/cache/
 viewer/vroid-credentials.json
 viewer/build/character.vrm
+viewer/build/whisper/

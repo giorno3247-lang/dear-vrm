@@ -723,6 +723,37 @@ window.viewerConfig?.onResetSummary?.(async () => {
 // the resident faster-whisper process and the transcript is sent as chat.
 const micBtn = document.getElementById('mic-btn');
 let recorder = null;
+// Decode the recording and re-encode as 16kHz mono WAV for whisper.cpp.
+async function blobToWav16k(blob) {
+  const ctx = new AudioContext();
+  try {
+    const audio = await ctx.decodeAudioData(await blob.arrayBuffer());
+    const frames = Math.max(1, Math.floor(audio.duration * 16000));
+    const offline = new OfflineAudioContext(1, frames, 16000);
+    const src = offline.createBufferSource();
+    src.buffer = audio;
+    src.connect(offline.destination);
+    src.start();
+    const rendered = await offline.startRendering();
+    const samples = rendered.getChannelData(0);
+    const buffer = new ArrayBuffer(44 + samples.length * 2);
+    const view = new DataView(buffer);
+    const writeStr = (off, str) => { for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i)); };
+    writeStr(0, 'RIFF'); view.setUint32(4, 36 + samples.length * 2, true);
+    writeStr(8, 'WAVEfmt '); view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+    view.setUint32(24, 16000, true); view.setUint32(28, 32000, true);
+    view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+    writeStr(36, 'data'); view.setUint32(40, samples.length * 2, true);
+    for (let i = 0; i < samples.length; i++) {
+      const v = Math.max(-1, Math.min(1, samples[i]));
+      view.setInt16(44 + i * 2, v < 0 ? v * 0x8000 : v * 0x7fff, true);
+    }
+    return buffer;
+  } finally {
+    ctx.close();
+  }
+}
 let recordChunks = [];
 let recordTimer = null;
 micBtn.addEventListener('click', async () => {
@@ -757,12 +788,13 @@ micBtn.addEventListener('click', async () => {
     micBtn.disabled = true;
     showBubble('聞き取り中…');
     try {
-      const bytes = new Uint8Array(await blob.arrayBuffer());
+      const wav = await blobToWav16k(blob);
+      const bytes = new Uint8Array(wav);
       let binary = '';
       for (let i = 0; i < bytes.length; i += 0x8000) {
         binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
       }
-      const text = (await window.viewerConfig.transcribe(btoa(binary), blob.type)).trim();
+      const text = (await window.viewerConfig.transcribe(btoa(binary))).trim();
       if (text) {
         await sendText(text);
       } else {
@@ -770,7 +802,7 @@ micBtn.addEventListener('click', async () => {
       }
     } catch (err) {
       console.error(err);
-      showBubble('音声認識に失敗しました。Whisperのvenvがあるか確かめてくれませんか？');
+      showBubble('音声認識に失敗しました。設定画面でWhisperモデルをダウンロード済みか確かめてくれませんか？');
     } finally {
       micBtn.disabled = false;
     }

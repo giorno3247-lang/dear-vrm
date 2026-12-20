@@ -28,8 +28,12 @@
     Delete "$INSTDIR\resources\app.asar"
     Delete "$INSTDIR\resources\elevate.exe"
     Delete "$INSTDIR\resources\vroid-credentials.json"
+    RMDir /r "$INSTDIR\resources\whisper"
   ${Else}
     RMDir /r $INSTDIR
+    ; Uninstall (not update): remove downloaded Whisper models.
+    ; Settings in %APPDATA%\dear-vrm are kept.
+    RMDir /r "$APPDATA\dear-vrm\models"
   ${EndIf}
 !macroend
 

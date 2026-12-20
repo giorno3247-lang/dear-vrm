@@ -199,6 +199,7 @@ const DEFAULT_SETTINGS = {
   ttsUrl: 'http://127.0.0.1:8088',
   ttsVoice: 'ref',
   ttsSeed: 3,
+  whisperModel: 'base',
   // 'auto' (EXE/VRAM detection) | 'on' (forced) | 'off' (forced)
   gameMode: 'auto',
   // VRAM thresholds for game detection (GB, other apps' usage).
@@ -360,6 +361,7 @@ ipcMain.handle('settings:save', (_event, patch) => {
   if (typeof patch?.ttsUrl === 'string' && patch.ttsUrl.trim()) clean.ttsUrl = patch.ttsUrl.trim().replace(/\/$/,'');
   if (typeof patch?.ttsVoice === 'string' && patch.ttsVoice.trim()) clean.ttsVoice = patch.ttsVoice.trim();
   if (Number.isFinite(patch?.ttsSeed)) clean.ttsSeed = Math.round(patch.ttsSeed);
+  if (['tiny', 'base', 'small'].includes(patch?.whisperModel)) clean.whisperModel = patch.whisperModel;
   if (['auto', 'on', 'off'].includes(patch?.gameMode)) clean.gameMode = patch.gameMode;
   if (['top', 'bottom'].includes(patch?.bubblePosition)) clean.bubblePosition = patch.bubblePosition;
   if (Number.isFinite(patch?.vramThresholdOnGB)) clean.vramThresholdOnGB = Math.max(0, patch.vramThresholdOnGB);
@@ -957,64 +959,73 @@ ipcMain.handle('tts:fureai', async (_event, index) => {
   }
 });
 
-// Voice input: resident faster-whisper process (viewer/stt.py).
-// The model loads once; each utterance is one JSON line over stdin/stdout.
-const WHISPER_PYTHON = process.env.WHISPER_PYTHON
-  || (process.platform === 'win32'
-    ? 'E:\\Other\\ika_work\\whisper-venv\\Scripts\\python.exe'
-    : 'python3');
-let sttProc = null;
-let sttReady = null;
-const sttQueue = [];
-
-function ensureStt() {
-  if (sttProc) return sttReady;
-  sttProc = spawn(WHISPER_PYTHON, [path.join(__dirname, 'stt.py')], {
-    env: { ...process.env, PYTHONIOENCODING: 'utf-8' },
-    windowsHide: true,
-  });
-  let buffer = '';
-  sttReady = new Promise((resolve, reject) => {
-    sttProc.stdout.setEncoding('utf8');
-    sttProc.stdout.on('data', (chunk) => {
-      buffer += chunk;
-      let idx;
-      while ((idx = buffer.indexOf('\n')) >= 0) {
-        const line = buffer.slice(0, idx).trim();
-        buffer = buffer.slice(idx + 1);
-        if (!line) continue;
-        let msg;
-        try { msg = JSON.parse(line); } catch { continue; }
-        if (msg.ready) { resolve(); continue; }
-        const waiter = sttQueue.shift();
-        if (!waiter) continue;
-        if (msg.error) waiter.reject(new Error(msg.error));
-        else waiter.resolve(msg.text || '');
-      }
-    });
-    sttProc.on('error', reject);
-    sttProc.on('exit', (code) => {
-      const err = new Error('Whisper process exited (' + code + ')');
-      reject(err);
-      while (sttQueue.length) sttQueue.shift().reject(err);
-      sttProc = null;
-      sttReady = null;
-    });
-  });
-  sttProc.stderr.setEncoding('utf8');
-  sttProc.stderr.on('data', (d) => console.error('[whisper]', d.trim()));
-  return sttReady;
+// Voice input: bundled whisper.cpp (resources/whisper/whisper-cli.exe).
+// The model itself is downloaded from the settings screen into
+// %APPDATA%\dear-vrm\models and removed on uninstall (not on update).
+const WHISPER_MODELS = { tiny: 75, base: 142, small: 466 }; // MB, for display
+function whisperModelPath(model) {
+  return path.join(app.getPath('userData'), 'models', `ggml-${model}.bin`);
 }
-
-ipcMain.handle('stt:transcribe', async (_event, base64, mimeType) => {
-  await ensureStt();
-  const ext = /mp4/.test(mimeType || '') ? '.mp4' : '.webm';
-  const tmp = path.join(os.tmpdir(), 'ika-voice-' + Date.now() + ext);
+function whisperCliPath() {
+  return app.isPackaged
+    ? path.join(process.resourcesPath, 'whisper', 'whisper-cli.exe')
+    : path.join(__dirname, 'build', 'whisper', 'whisper-cli.exe');
+}
+let whisperDownload = null; // { model, received, total }
+ipcMain.handle('whisper:status', () => {
+  const models = {};
+  for (const m of Object.keys(WHISPER_MODELS)) {
+    try { models[m] = fs.statSync(whisperModelPath(m)).size > 0; } catch { models[m] = false; }
+  }
+  return { models, downloading: whisperDownload };
+});
+ipcMain.handle('whisper:download', async (event, model) => {
+  if (!WHISPER_MODELS[model]) throw new Error('unknown model');
+  if (whisperDownload) throw new Error('already downloading');
+  const dest = whisperModelPath(model);
+  fs.mkdirSync(path.dirname(dest), { recursive: true });
+  const tmp = dest + '.part';
+  whisperDownload = { model, received: 0, total: 0 };
+  try {
+    const res = await fetch(`https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-${model}.bin`);
+    if (!res.ok) throw new Error('download failed: ' + res.status);
+    whisperDownload.total = Number(res.headers.get('content-length')) || 0;
+    const out = fs.createWriteStream(tmp);
+    for await (const chunk of res.body) {
+      whisperDownload.received += chunk.length;
+      if (!out.write(chunk)) await new Promise((r) => out.once('drain', r));
+      event.sender.send('whisper:progress', { ...whisperDownload });
+    }
+    await new Promise((r) => out.end(r));
+    fs.renameSync(tmp, dest);
+    return true;
+  } catch (err) {
+    fs.unlink(tmp, () => {});
+    throw err;
+  } finally {
+    whisperDownload = null;
+  }
+});
+ipcMain.handle('whisper:delete', (_event, model) => {
+  if (!WHISPER_MODELS[model]) return false;
+  try { fs.unlinkSync(whisperModelPath(model)); return true; } catch { return false; }
+});
+ipcMain.handle('stt:transcribe', async (_event, base64) => {
+  const model = WHISPER_MODELS[settings.whisperModel] ? settings.whisperModel : 'base';
+  const modelPath = whisperModelPath(model);
+  if (!fs.existsSync(modelPath)) {
+    const err = new Error('whisper model not downloaded');
+    err.code = 'WHISPER_MODEL_MISSING';
+    throw err;
+  }
+  const tmp = path.join(os.tmpdir(), 'dear-vrm-voice-' + Date.now() + '.wav');
   fs.writeFileSync(tmp, Buffer.from(base64, 'base64'));
   try {
     return await new Promise((resolve, reject) => {
-      sttQueue.push({ resolve, reject });
-      sttProc.stdin.write(JSON.stringify({ path: tmp }) + '\n');
+      execFile(whisperCliPath(),
+        ['-m', modelPath, '-f', tmp, '-l', 'ja', '-nt', '-np'],
+        { windowsHide: true, timeout: 120000 },
+        (err, stdout) => err ? reject(err) : resolve(stdout.trim()));
     });
   } finally {
     fs.unlink(tmp, () => {});

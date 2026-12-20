@@ -59,6 +59,8 @@ async function load() {
   $('tts-url').value = s.ttsUrl || '';
   $('tts-voice').value = s.ttsVoice || '';
   $('tts-seed').value = s.ttsSeed ?? 3;
+  $('whisper-model').value = s.whisperModel || 'base';
+  refreshWhisperStatus();
   $('model').value = s.model || '';
   $('temperature').value = s.temperature;
   $('temperature-value').textContent = Number(s.temperature).toFixed(2);
@@ -134,6 +136,7 @@ $('save').addEventListener('click', async () => {
     ttsUrl: $('tts-url').value,
     ttsVoice: $('tts-voice').value,
     ttsSeed: Number($('tts-seed').value),
+    whisperModel: $('whisper-model').value,
     model: $('model').value,
     temperature: Number($('temperature').value),
     numCtx: Number($('num-ctx').value),
@@ -232,3 +235,39 @@ async function refreshStartup() {
 refreshStartup();
 
 $('open-readme').onclick = () => window.viewerConfig.openReadme();
+
+// Whisper model download / delete
+async function refreshWhisperStatus() {
+  try {
+    const st = await window.viewerConfig.whisperStatus();
+    const m = $('whisper-model').value;
+    $('whisper-status').textContent = st.models[m]
+      ? 'ダウンロード済みです。'
+      : '未ダウンロードです。音声入力を使うにはダウンロードしてください。';
+    $('whisper-download').disabled = !!st.models[m];
+    $('whisper-delete').disabled = !st.models[m];
+  } catch {}
+}
+$('whisper-model').addEventListener('change', refreshWhisperStatus);
+$('whisper-download').addEventListener('click', async () => {
+  const m = $('whisper-model').value;
+  $('whisper-download').disabled = true;
+  $('whisper-status').textContent = 'ダウンロード中…';
+  try {
+    await window.viewerConfig.whisperDownload(m);
+    $('whisper-status').textContent = 'ダウンロード済みです。';
+  } catch (err) {
+    $('whisper-status').textContent = 'ダウンロードに失敗しました。通信環境を確かめてください。';
+  }
+  refreshWhisperStatus();
+});
+$('whisper-delete').addEventListener('click', async () => {
+  await window.viewerConfig.whisperDelete($('whisper-model').value);
+  refreshWhisperStatus();
+});
+window.viewerConfig.onWhisperProgress?.((d) => {
+  if (d.total) {
+    const pct = Math.floor((d.received / d.total) * 100);
+    $('whisper-status').textContent = `ダウンロード中… ${pct}%`;
+  }
+});

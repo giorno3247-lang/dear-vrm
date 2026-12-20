@@ -19,7 +19,11 @@ contextBridge.exposeInMainWorld('viewerConfig', {
   summarize: (messages) => ipcRenderer.invoke('chat:summarize', messages),
   speak: (text) => ipcRenderer.invoke('tts:speak', text),
   fureaiAudio: (index) => ipcRenderer.invoke('tts:fureai', index),
-  transcribe: (base64, mimeType) => ipcRenderer.invoke('stt:transcribe', base64, mimeType),
+  transcribe: (base64) => ipcRenderer.invoke('stt:transcribe', base64),
+  whisperStatus: () => ipcRenderer.invoke('whisper:status'),
+  whisperDownload: (model) => ipcRenderer.invoke('whisper:download', model),
+  whisperDelete: (model) => ipcRenderer.invoke('whisper:delete', model),
+  onWhisperProgress: (cb) => ipcRenderer.on('whisper:progress', (_e, d) => cb(d)),
   // Settings / tray integration
   getSettings: () => ipcRenderer.invoke('settings:get'),
   saveSettings: (patch) => ipcRenderer.invoke('settings:save', patch),
