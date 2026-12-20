@@ -60,6 +60,8 @@ async function load() {
   $('tts-voice').value = s.ttsVoice || '';
   $('tts-seed').value = s.ttsSeed ?? 3;
   $('whisper-model').value = s.whisperModel || 'base';
+  $('ptt-enabled').checked = !!s.pttEnabled;
+  $('ptt-key').value = s.pttKey || 'ctrlRight';
   refreshWhisperStatus();
   $('model').value = s.model || '';
   $('temperature').value = s.temperature;
@@ -137,6 +139,8 @@ $('save').addEventListener('click', async () => {
     ttsVoice: $('tts-voice').value,
     ttsSeed: Number($('tts-seed').value),
     whisperModel: $('whisper-model').value,
+    pttEnabled: $('ptt-enabled').checked,
+    pttKey: $('ptt-key').value,
     model: $('model').value,
     temperature: Number($('temperature').value),
     numCtx: Number($('num-ctx').value),

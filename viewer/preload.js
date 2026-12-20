@@ -23,6 +23,7 @@ contextBridge.exposeInMainWorld('viewerConfig', {
   whisperStatus: () => ipcRenderer.invoke('whisper:status'),
   whisperDownload: (model) => ipcRenderer.invoke('whisper:download', model),
   whisperDelete: (model) => ipcRenderer.invoke('whisper:delete', model),
+  onPtt: (cb) => ipcRenderer.on('ptt:key', (_e, down) => cb(down)),
   onWhisperProgress: (cb) => ipcRenderer.on('whisper:progress', (_e, d) => cb(d)),
   // Settings / tray integration
   getSettings: () => ipcRenderer.invoke('settings:get'),

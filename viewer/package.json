@@ -1,7 +1,8 @@
 {
   "dependencies": {
     "@pixiv/three-vrm": "^3.4.1",
-    "three": "^0.180.0"
+    "three": "^0.180.0",
+    "uiohook-napi": "^1.5.5"
   },
   "description": "Dear VRM: a desktop VRM character you can chat with",
   "devDependencies": {
@@ -53,6 +54,9 @@
         "from": "build/whisper",
         "to": "whisper"
       }
+    ],
+    "asarUnpack": [
+      "node_modules/uiohook-napi/**"
     ]
   }
 }

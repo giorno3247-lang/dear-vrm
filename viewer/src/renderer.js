@@ -756,11 +756,11 @@ async function blobToWav16k(blob) {
 }
 let recordChunks = [];
 let recordTimer = null;
-micBtn.addEventListener('click', async () => {
-  if (recorder && recorder.state === 'recording') {
-    recorder.stop();
-    return;
-  }
+function stopRecording() {
+  if (recorder && recorder.state === 'recording') recorder.stop();
+}
+async function startRecording() {
+  if (recorder) return;
   let stream;
   try {
     stream = await navigator.mediaDevices.getUserMedia({
@@ -811,9 +811,16 @@ micBtn.addEventListener('click', async () => {
   micBtn.classList.add('recording');
   micBtn.textContent = '⏹';
   showBubble('聞いています。話し終わったら⏹を押してくれませんか？');
-  recordTimer = setTimeout(() => {
-    if (recorder && recorder.state === 'recording') recorder.stop();
-  }, 30000);
+  recordTimer = setTimeout(stopRecording, 30000);
+}
+micBtn.addEventListener('click', () => {
+  if (recorder && recorder.state === 'recording') stopRecording();
+  else startRecording();
+});
+// Push-to-talk: hold the configured key to record, release to send.
+window.viewerConfig?.onPtt?.((down) => {
+  if (down) startRecording();
+  else stopRecording();
 });
 
 // Alarm / timer / pomodoro display + notifications.

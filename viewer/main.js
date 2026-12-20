@@ -200,6 +200,8 @@ const DEFAULT_SETTINGS = {
   ttsVoice: 'ref',
   ttsSeed: 3,
   whisperModel: 'base',
+  pttEnabled: false,
+  pttKey: 'ctrlRight',
   // 'auto' (EXE/VRAM detection) | 'on' (forced) | 'off' (forced)
   gameMode: 'auto',
   // VRAM thresholds for game detection (GB, other apps' usage).
@@ -260,6 +262,7 @@ function applySettings(patch) {
   }
   rebuildTrayMenu();
   updateGameMode();
+  setupPtt();
 }
 
 // ---- Game mode ----
@@ -362,6 +365,8 @@ ipcMain.handle('settings:save', (_event, patch) => {
   if (typeof patch?.ttsVoice === 'string' && patch.ttsVoice.trim()) clean.ttsVoice = patch.ttsVoice.trim();
   if (Number.isFinite(patch?.ttsSeed)) clean.ttsSeed = Math.round(patch.ttsSeed);
   if (['tiny', 'base', 'small', 'medium', 'large'].includes(patch?.whisperModel)) clean.whisperModel = patch.whisperModel;
+  if (typeof patch?.pttEnabled === 'boolean') clean.pttEnabled = patch.pttEnabled;
+  if (['ctrlRight', 'altRight', 'shiftRight'].includes(patch?.pttKey)) clean.pttKey = patch.pttKey;
   if (['auto', 'on', 'off'].includes(patch?.gameMode)) clean.gameMode = patch.gameMode;
   if (['top', 'bottom'].includes(patch?.bubblePosition)) clean.bubblePosition = patch.bubblePosition;
   if (Number.isFinite(patch?.vramThresholdOnGB)) clean.vramThresholdOnGB = Math.max(0, patch.vramThresholdOnGB);
@@ -1032,6 +1037,37 @@ ipcMain.handle('stt:transcribe', async (_event, base64) => {
   }
 });
 
+
+// Push-to-talk: global key hook (uiohook-napi) watches only the configured
+// key; keydown starts recording in the renderer, keyup stops and sends.
+let pttHook = null;
+let pttHeld = false;
+function setupPtt() {
+  if (pttHook) { try { pttHook.stop(); } catch {} pttHook = null; }
+  pttHeld = false;
+  if (!settings.pttEnabled) return;
+  try {
+    const { uIOhook, UiohookKey } = require('uiohook-napi');
+    const keycode = { ctrlRight: UiohookKey.CtrlRight, altRight: UiohookKey.AltRight, shiftRight: UiohookKey.ShiftRight }[settings.pttKey];
+    uIOhook.removeAllListeners('keydown');
+    uIOhook.removeAllListeners('keyup');
+    uIOhook.on('keydown', (e) => {
+      if (e.keycode !== keycode || pttHeld) return;
+      pttHeld = true;
+      if (win) win.webContents.send('ptt:key', true);
+    });
+    uIOhook.on('keyup', (e) => {
+      if (e.keycode !== keycode || !pttHeld) return;
+      pttHeld = false;
+      if (win) win.webContents.send('ptt:key', false);
+    });
+    uIOhook.start();
+    pttHook = uIOhook;
+  } catch (err) {
+    console.error('[ptt]', err);
+  }
+}
+
 // Fixed window size in DIP. On Windows with per-monitor DPI scaling,
 // moving a frameless transparent window across displays of different
 // scale factors makes Chromium rescale the window on every move event,
@@ -1408,6 +1444,7 @@ app.whenReady().then(() => {
   createTray();
   startGamePolling();
   updateGameMode();
+  setupPtt();
   checkForUpdate();
   (async () => {
     if (!settings.welcomeShown) {
