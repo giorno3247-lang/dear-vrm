@@ -150,7 +150,7 @@ renderer.domElement.addEventListener('pointermove', (e) => {
 });
 const FUREAI_LINES = [
   'な、なんですか？くすぐったいです！',
-  'うむ、呼んだんですか？',
+  '呼びましたか？',
   'えへへ、もっと撫でてくれてもいいですよ。',
   'あなた、暇なんですか？',
 ];

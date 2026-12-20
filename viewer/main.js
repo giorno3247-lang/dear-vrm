@@ -69,6 +69,9 @@ try { fs.mkdirSync(motionsDir, { recursive: true }); } catch {}
 // Alarm/timer voices are user-supplied too, same idea as motions.
 const timerDir = app.isPackaged ? path.join(process.resourcesPath, 'timer') : path.join(repoRoot, 'timer');
 try { fs.mkdirSync(timerDir, { recursive: true }); } catch {}
+// Fureai reaction voices are user-supplied too (fureai-0.wav .. fureai-3.wav).
+const fureaiDir = app.isPackaged ? path.join(process.resourcesPath, 'fureai') : path.join(repoRoot, 'fureai');
+try { fs.mkdirSync(fureaiDir, { recursive: true }); } catch {}
 
 // Renamed from local-vrm-agent to Dear VRM: carry over settings/cache and
 // user-supplied motions/timer files from the old locations on first run.
@@ -114,7 +117,7 @@ ipcMain.handle('startup:set', (_e, enabled) => {
 });
 ipcMain.handle('settings:open-readme', () => shell.openExternal('https://github.com/giorno3247-lang/dear-vrm#readme'));
 ipcMain.handle('settings:open-folder', async (_e, kind) => {
-  const dir = kind === 'motions' ? motionsDir : kind === 'timer' ? timerDir : installDir;
+  const dir = kind === 'motions' ? motionsDir : kind === 'timer' ? timerDir : kind === 'fureai' ? fureaiDir : installDir;
   try { fs.mkdirSync(dir, { recursive: true }); } catch {}
   return shell.openPath(dir);
 });
@@ -950,13 +953,14 @@ ipcMain.handle('tts:speak', async (_event, text) => {
   return buf.toString('base64');
 });
 
-// Fureai fixed lines are pre-synthesized as whole sentences (not clause
-// split) and shipped in assets/fureai/, so reactions play instantly
-// with natural intonation and no Irodori round-trip.
+// Fureai fixed lines play user-supplied wav files from resources/fureai/
+// (fureai-0.wav .. fureai-3.wav, matching FUREAI_LINES order in the
+// renderer), so reactions play instantly with no Irodori round-trip.
+// Without the files, only the speech bubble shows.
 ipcMain.handle('tts:fureai', async (_event, index) => {
   const i = Number(index);
   if (!Number.isInteger(i) || i < 0 || i > 3) return null;
-  const file = path.join(__dirname, 'assets', 'fureai', `fureai-${i}.wav`);
+  const file = path.join(fureaiDir, `fureai-${i}.wav`);
   try {
     return (await fs.promises.readFile(file)).toString('base64');
   } catch {

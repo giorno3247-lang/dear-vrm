@@ -117,6 +117,7 @@ $('prompt-reset').addEventListener('click', () => {
 $('open-install').addEventListener('click', () => window.viewerConfig.openFolder('install'));
 $('open-motions').addEventListener('click', () => window.viewerConfig.openFolder('motions'));
 $('open-timer').addEventListener('click', () => window.viewerConfig.openFolder('timer'));
+$('open-fureai').addEventListener('click', () => window.viewerConfig.openFolder('fureai'));
 $('save-log').addEventListener('click', async () => {
   try {
     const f = await window.viewerConfig.saveLog();

@@ -3,6 +3,7 @@
   ; folder already exists, so existing FBX files are never overwritten.
   CreateDirectory "$INSTDIR\resources\motions"
   CreateDirectory "$INSTDIR\resources\timer"
+  CreateDirectory "$INSTDIR\resources\fureai"
   ; Skip the prompt entirely when Ollama is already installed
   ; (otherwise it nags on every update).
   ${If} ${FileExists} "$LOCALAPPDATA\Programs\Ollama\ollama.exe"
@@ -17,7 +18,7 @@
 
 !macro customRemoveFiles
   ${If} ${isUpdated}
-    ; Update: delete the app files but keep resources\motions and resources\timer (user files).
+    ; Update: delete the app files but keep resources\motions, resources\timer and resources\fureai (user files).
     Delete "$INSTDIR\*.exe"
     Delete "$INSTDIR\*.dll"
     Delete "$INSTDIR\*.pak"
