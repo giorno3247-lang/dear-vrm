@@ -256,6 +256,8 @@ function publicSettings() {
   return { ...rest, vroidConnected: !!vroidTokenEnc, vroidEmbedded: !!embeddedVroidCredentials(), defaultSystemPrompt: DEFAULT_SYSTEM_PROMPT, gameModeActive };
 }
 function applySettings(patch) {
+  const pttChanged = (patch.pttEnabled !== undefined && patch.pttEnabled !== settings.pttEnabled)
+    || (patch.pttKey !== undefined && patch.pttKey !== settings.pttKey);
   settings = { ...settings, ...patch };
   saveSettings();
   if (win) {
@@ -283,7 +285,10 @@ function applySettings(patch) {
   }
   rebuildTrayMenu();
   updateGameMode();
-  setupPtt();
+  // Only re-arm the global key hook when PTT settings actually change;
+  // re-arming on every settings change can leave Windows thinking a
+  // modifier key is still held.
+  if (pttChanged) setupPtt();
 }
 
 // ---- Game mode ----
@@ -1633,4 +1638,7 @@ app.whenReady().then(() => {
 });
 // Tray app: closing the settings window must not quit; 終了 is in the tray.
 app.on('window-all-closed', () => {});
-app.on('before-quit', () => { if (gamePollTimer) clearInterval(gamePollTimer); });
+app.on('before-quit', () => {
+  if (gamePollTimer) clearInterval(gamePollTimer);
+  if (pttHook) { try { pttHook.stop(); } catch {} pttHook = null; }
+});
