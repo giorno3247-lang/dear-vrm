@@ -1473,4 +1473,4 @@ app.whenReady().then(() => {
 });
 // Tray app: closing the settings window must not quit; 終了 is in the tray.
 app.on('window-all-closed', () => {});
-app.on('before-quit', () => { if (sttProc) sttProc.kill(); if (gamePollTimer) clearInterval(gamePollTimer); });
+app.on('before-quit', () => { if (gamePollTimer) clearInterval(gamePollTimer); });
