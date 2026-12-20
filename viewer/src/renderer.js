@@ -13,6 +13,9 @@ const thinkingUrl = params.get('thinking');
 const wavingUrl = params.get('waving');
 const bashfulUrl = params.get('bashful');
 const reactionUrls = (params.get('reactions') || '').split('|').filter(Boolean);
+const sittingUrl = params.get('sitting');
+const lyingUrl = params.get('lying');
+const hideUrl = params.get('hide');
 const statusEl = document.getElementById('status');
 const setStatus = (text) => { statusEl.textContent = text; };
 
@@ -55,6 +58,7 @@ camera.position.set(
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.target.set(DEFAULT_CAMERA.target.x, DEFAULT_CAMERA.target.y, DEFAULT_CAMERA.target.z);
 controls.enableDamping = true;
+controls.enabled = false; // camera locked unless adjustment mode is on
 controls.dampingFactor = 0.08;
 controls.minDistance = 0.5;
 controls.maxDistance = 8;
@@ -102,6 +106,9 @@ function updateMotion() {
   const desired = (draggingAvatar && hangingAction) ? hangingAction
     : (reactionAction && performance.now() < reactionUntil) ? reactionAction
     : (thinking && thinkingAction) ? thinkingAction
+    : (perchMode === 'sit' && sittingAction) ? sittingAction
+    : (perchMode === 'lounge' && lyingAction) ? lyingAction
+    : (perchMode === 'hide' && hideAction) ? hideAction
     : (idleVariantAction && performance.now() < idleVariantUntil) ? idleVariantAction : idleAction;
   if (!desired || desired === currentAction) return;
   desired.reset().setEffectiveWeight(1).play();
@@ -111,7 +118,8 @@ function updateMotion() {
 function setDragging(on) {
   if (draggingAvatar === on) return;
   draggingAvatar = on;
-  controls.enabled = !on;
+  if (on) perchMode = null;
+  controls.enabled = !on && !!appSettings.cameraAdjust;
   updateMotion();
 }
 function setThinking(on) {
@@ -220,9 +228,35 @@ const endAvatarDrag = (e) => {
   pendingDrag = null;
   lastScreen = null;
   setDragging(false);
-  controls.enabled = true;
+  if (wasDragging) window.viewerConfig?.dragEnd?.();
+  controls.enabled = !!appSettings.cameraAdjust;
 };
 window.addEventListener('pointerup', endAvatarDrag);
+// Hit-test only the model (plus chat/bubble UI): empty transparent
+// areas pass clicks through to the window below. Camera adjustment
+// mode keeps the whole window interactive.
+let lastHitSent = null;
+let lastHitAt = 0;
+window.addEventListener('pointermove', (e) => {
+  const now = performance.now();
+  if (now - lastHitAt < 80) return;
+  lastHitAt = now;
+  let hit = !!e.target.closest?.('#chatbar, #bubble');
+  if (!hit && currentVrm && !appSettings.cameraAdjust) {
+    const ndc = new THREE.Vector2(
+      (e.clientX / window.innerWidth) * 2 - 1,
+      -(e.clientY / window.innerHeight) * 2 + 1,
+    );
+    raycaster.setFromCamera(ndc, camera);
+    hit = raycaster.intersectObject(currentVrm.scene, true).length > 0;
+  } else if (appSettings.cameraAdjust) {
+    hit = true;
+  }
+  if (hit !== lastHitSent) {
+    lastHitSent = hit;
+    window.viewerConfig?.hitTest?.(hit);
+  }
+});
 window.addEventListener('pointercancel', endAvatarDrag);
 
 const light = new THREE.DirectionalLight(0xffffff, 2.2);
@@ -279,19 +313,51 @@ let bashfulAction = null;
 let reactionAction = null;
 let reactionActions = [];
 let reactionUntil = 0;
+let sittingAction = null;
+let lyingAction = null;
+let hideAction = null;
+let perchMode = null;
+let perchBaseMode = null;
+let perchSwapTimer = null;
+window.viewerConfig?.onPerch?.((mode) => {
+  perchMode = mode;
+  const bar = document.getElementById('chatbar');
+  if (bar) bar.style.display = mode ? 'none' : (appSettings.chatbarVisible === false ? 'none' : 'flex');
+  perchBaseMode = mode;
+  clearTimeout(perchSwapTimer);
+  updateMotion();
+  // While sitting, occasionally lounge for a while, then sit again.
+  const scheduleSwap = () => {
+    perchSwapTimer = setTimeout(() => {
+      if (perchBaseMode !== 'sit' || draggingAvatar) return;
+      perchMode = perchMode === 'sit' ? 'lounge' : 'sit';
+      window.viewerConfig?.perchMode?.(perchMode);
+      updateMotion();
+      perchSwapTimer = setTimeout(scheduleSwap, perchMode === 'lounge' ? 12000 : 0);
+      if (perchMode === 'sit') scheduleSwap();
+    }, 25000 + Math.random() * 20000);
+  };
+  if (mode === 'sit') scheduleSwap();
+});
 // Live settings pushed from the main process (tray / settings window).
 let appSettings = { fureaiMode: false, gameModeActive: false, bubblePosition: 'top' };
 function applyChatbar() {
   const bar = document.getElementById('chatbar');
-  if (bar) bar.style.display = appSettings.chatbarVisible === false ? 'none' : 'flex';
+  if (!bar) return;
+  bar.style.display = appSettings.chatbarVisible === false ? 'none' : 'flex';
+  bar.classList.toggle('chat-top', false);
 }
 function applyBubblePosition() {
-  document.getElementById('bubble')?.classList.toggle(
-    'bubble-bottom', appSettings.bubblePosition === 'bottom',
-  );
+  const bubble = document.getElementById('bubble');
+  if (!bubble) return;
+  const chatTop = false;
+  const bubbleBottom = appSettings.bubblePosition === 'bottom';
+  bubble.classList.toggle('bubble-bottom', bubbleBottom && !chatTop);
+  bubble.classList.toggle('bubble-bottom-alone', bubbleBottom && chatTop);
+  bubble.classList.toggle('bubble-below-chat', !bubbleBottom && chatTop);
 }
 window.viewerConfig?.getSettings?.().then((s) => {
-  if (s) { appSettings = s; applyBubblePosition(); applyChatbar(); applyBrightness(); applyShadow(); applyFont(); }
+  if (s) { appSettings = s; applyBubblePosition(); applyChatbar(); applyBrightness(); applyShadow(); applyFont(); controls.enabled = !!s.cameraAdjust; }
 }).catch(() => {});
 window.viewerConfig?.onSettingsChanged?.((s) => {
   const wasGame = appSettings.gameModeActive;
@@ -301,6 +367,7 @@ window.viewerConfig?.onSettingsChanged?.((s) => {
   applyBrightness();
   applyShadow();
   applyFont();
+  controls.enabled = !!s.cameraAdjust && !draggingAvatar;
   if (s.gameModeActive && !wasGame) showBubble('ゲームモードです。静かにしていますね。');
   if (!s.gameModeActive && wasGame) showBubble('通常モードに戻りました！');
 });
@@ -373,6 +440,19 @@ async function init() {
         assign(action);
       } catch (e) { console.warn('Reaction motion failed', e); }
     }
+    for (const [url, assign] of [
+      [sittingUrl, (a) => { sittingAction = a; }],
+      [lyingUrl, (a) => { lyingAction = a; }],
+      [hideUrl, (a) => { hideAction = a; }],
+    ]) {
+      if (!url) continue;
+      try {
+        const c = await loadMixamoAnimation(url, vrm);
+        const a = mixer.clipAction(c);
+        a.setLoop(THREE.LoopRepeat, Infinity);
+        assign(a);
+      } catch (e) { console.warn('Perch motion failed', e); }
+    }
     for (const url of reactionUrls) {
       try {
         const clip3 = await loadMixamoAnimation(url, vrm);
@@ -438,7 +518,7 @@ renderer.setAnimationLoop(() => {
   // which wastes GPU on high-refresh monitors.
   {
     const now = performance.now();
-    const minInterval = appSettings.gameModeActive ? 50 : 1000 / 60;
+    const minInterval = appSettings.gameModeActive ? 50 : 1000 / (appSettings.fps || 45);
     if (now - lastFrameAt < minInterval) return;
     lastFrameAt = now;
   }
@@ -450,7 +530,7 @@ renderer.setAnimationLoop(() => {
     const neck = currentVrm?.humanoid?.getNormalizedBoneNode('neck');
     if (head && pointerInWindow) {
       const isVrm0 = currentVrm.meta?.metaVersion === '0';
-      const yaw = pointerNdc.x * 0.85, pitch = (isVrm0 ? 1 : -1) * pointerNdc.y * 0.55;
+      const yaw = pointerNdc.x * 0.45, pitch = (isVrm0 ? 1 : -1) * pointerNdc.y * 0.3;
       head.rotation.y += (yaw - (head.userData.gazeYaw || 0)) * 0.15;
       head.rotation.x += (pitch - (head.userData.gazePitch || 0)) * 0.15;
       head.userData.gazeYaw = (head.userData.gazeYaw || 0) + (yaw - (head.userData.gazeYaw || 0)) * 0.15;
@@ -458,10 +538,10 @@ renderer.setAnimationLoop(() => {
       if (neck) {
         // Delta form like the head: adding the full gaze every frame
         // spins the neck forever when no motion resets it each frame.
-        neck.rotation.y += (head.userData.gazeYaw * 0.6 - (neck.userData.gazeYaw || 0)) * 0.15;
-        neck.rotation.x += (head.userData.gazePitch * 0.6 - (neck.userData.gazePitch || 0)) * 0.15;
-        neck.userData.gazeYaw = (neck.userData.gazeYaw || 0) + (head.userData.gazeYaw * 0.6 - (neck.userData.gazeYaw || 0)) * 0.15;
-        neck.userData.gazePitch = (neck.userData.gazePitch || 0) + (head.userData.gazePitch * 0.6 - (neck.userData.gazePitch || 0)) * 0.15;
+        neck.rotation.y += (head.userData.gazeYaw * 0.35 - (neck.userData.gazeYaw || 0)) * 0.15;
+        neck.rotation.x += (head.userData.gazePitch * 0.35 - (neck.userData.gazePitch || 0)) * 0.15;
+        neck.userData.gazeYaw = (neck.userData.gazeYaw || 0) + (head.userData.gazeYaw * 0.35 - (neck.userData.gazeYaw || 0)) * 0.15;
+        neck.userData.gazePitch = (neck.userData.gazePitch || 0) + (head.userData.gazePitch * 0.35 - (neck.userData.gazePitch || 0)) * 0.15;
       }
     }
   } catch {}
@@ -497,6 +577,27 @@ renderer.setAnimationLoop(() => {
         const cur = currentVrm.expressionManager?.getValue?.(name) ?? 0;
         currentVrm.expressionManager?.setValue(name, cur + (target - cur) * 0.15);
       }
+    } catch {}
+    // Perched: let spring-bone hair drape toward the viewer, as if
+    // hanging over the window edge in front of her.
+    try {
+      const joints = currentVrm.springBoneManager?.joints;
+      if (joints) {
+        const targetZ = perchMode ? 0.85 : 0;
+        for (const j of joints) {
+          const g = j.settings?.gravityDir;
+          if (!g) continue;
+          if (j._origGravityZ === undefined) j._origGravityZ = g.z;
+          const want = j._origGravityZ + targetZ;
+          g.z += (want - g.z) * 0.05;
+          g.normalize();
+        }
+      }
+    } catch {}
+    // Lounge motions sit low in frame; lift the model while lounging.
+    try {
+      const wantY = perchMode === 'lounge' ? 0.55 : 0;
+      currentVrm.scene.position.y += (wantY - currentVrm.scene.position.y) * 0.08;
     } catch {}
     currentVrm.update(delta);
   }

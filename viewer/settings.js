@@ -68,8 +68,13 @@ async function load() {
   $('temperature-value').textContent = Number(s.temperature).toFixed(2);
   $('num-ctx').value = s.numCtx;
   $('avatar-visible').checked = !!s.avatarVisible;
+  document.querySelectorAll('input[name="fps"]').forEach((r) => { r.checked = Number(r.value) === (s.fps ?? 45); });
   $('brightness').value = s.brightness ?? 1.2;
   $('brightness-value').textContent = Number($('brightness').value).toFixed(2);
+  $('perch-sit').value = -(s.perchSitOffset ?? 255);
+  $('perch-sit-value').textContent = $('perch-sit').value;
+  $('perch-lounge').value = -(s.perchLoungeOffset ?? 110);
+  $('perch-lounge-value').textContent = $('perch-lounge').value;
   $('fureai').checked = !!s.fureaiMode;
   $('click-through').checked = !!s.clickThrough;
   $('shadow').checked = s.shadow !== false;
@@ -81,6 +86,9 @@ async function load() {
   $('vroid-status').textContent = s.vroidConnected ? 'ログイン済みです。' : '未ログインです。';
   if (s.vroidEmbedded) { $('vroid-hint').textContent = '利用にはpixiv IDが必要です。「VRoid Hubにログイン」を押すとブラウザが起動するので、pixiv IDでログインして連携を許可してください。'; document.querySelectorAll('#vroid-section label[for^="vroid-client"], #vroid-client-id, #vroid-client-secret').forEach((el)=>el.style.display='none'); }
   $('web-search').checked = s.webSearch !== false;
+  document.querySelectorAll('input[name="chatPosition"]').forEach((radio) => {
+    radio.checked = radio.value === (s.chatPosition || 'bottom');
+  });
   document.querySelectorAll('input[name="bubblePosition"]').forEach((radio) => {
     radio.checked = radio.value === (s.bubblePosition || 'top');
   });
@@ -94,7 +102,23 @@ async function load() {
   } catch { /* Ollama not running; datalist stays empty. */ }
 }
 
-$('brightness').addEventListener('input', () => { $('brightness-value').textContent = Number($('brightness').value).toFixed(2); });
+let liveTimer = null;
+function liveSave(patch) {
+  clearTimeout(liveTimer);
+  liveTimer = setTimeout(() => window.viewerConfig.saveSettings(patch), 120);
+}
+$('brightness').addEventListener('input', () => {
+  $('brightness-value').textContent = Number($('brightness').value).toFixed(2);
+  liveSave({ brightness: Number($('brightness').value) });
+});
+$('perch-sit').addEventListener('input', () => {
+  $('perch-sit-value').textContent = $('perch-sit').value;
+  liveSave({ perchSitOffset: -Number($('perch-sit').value) });
+});
+$('perch-lounge').addEventListener('input', () => {
+  $('perch-lounge-value').textContent = $('perch-lounge').value;
+  liveSave({ perchLoungeOffset: -Number($('perch-lounge').value) });
+});
 $('temperature').addEventListener('input', () => {
   $('temperature-value').textContent = Number($('temperature').value).toFixed(2);
 });
@@ -146,7 +170,10 @@ $('save').addEventListener('click', async () => {
     temperature: Number($('temperature').value),
     numCtx: Number($('num-ctx').value),
     avatarVisible: $('avatar-visible').checked,
+    fps: Number(document.querySelector('input[name="fps"]:checked')?.value || 45),
     brightness: Number($('brightness').value),
+    perchSitOffset: -Number($('perch-sit').value),
+    perchLoungeOffset: -Number($('perch-lounge').value),
     fureaiMode: $('fureai').checked,
     clickThrough: $('click-through').checked,
     shadow: $('shadow').checked,
@@ -156,6 +183,7 @@ $('save').addEventListener('click', async () => {
     vroidClientId: $('vroid-client-id').value,
     vroidClientSecret: $('vroid-client-secret').value,
     webSearch: $('web-search').checked,
+    chatPosition: document.querySelector('input[name="chatPosition"]:checked')?.value || 'bottom',
     bubblePosition: document.querySelector('input[name="bubblePosition"]:checked')?.value || 'top',
   });
   $('save-status').textContent = '保存しました！';

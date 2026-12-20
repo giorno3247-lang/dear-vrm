@@ -188,8 +188,18 @@
     <label><input type="radio" name="bubblePosition" value="top"> 上</label>
     <label><input type="radio" name="bubblePosition" value="bottom"> 下</label>
   </div>
+  <label>フレームレート</label>
+  <div class="radio-row">
+    <label><input type="radio" name="fps" value="30"> 30</label>
+    <label><input type="radio" name="fps" value="45"> 45</label>
+    <label><input type="radio" name="fps" value="60"> 60</label>
+  </div>
   <label for="brightness">明るさ: <span id="brightness-value"></span></label>
   <input type="range" id="brightness" min="0.3" max="2" step="0.05">
+  <label for="perch-sit">座る高さ: <span id="perch-sit-value"></span></label>
+  <input type="range" id="perch-sit" min="-300" max="400" step="5">
+  <label for="perch-lounge">寝そべる高さ: <span id="perch-lounge-value"></span></label>
+  <input type="range" id="perch-lounge" min="-300" max="400" step="5">
   <label for="font-path">フォントファイル（.ttf / .otf）</label>
   <div class="row"><input type="text" id="font-path" placeholder="Zen Maru Gothic（同梱）" style="flex:1"><button type="button" id="font-pick">選ぶ…</button></div>
   <p class="hint">空欄なら同梱の Zen Maru Gothic を使います。</p>

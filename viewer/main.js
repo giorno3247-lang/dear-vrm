@@ -142,6 +142,10 @@ const wavingMotionPath = process.env.GREETING_MOTION_PATH || process.env.WAVING_
     : path.join(motionsDir, 'Waving.fbx'));
 const bashfulMotionPath = process.env.BASHFUL_MOTION_PATH
   || path.join(motionsDir, 'Bashful.fbx');
+// Perch motions (sit/lounge on a window top or taskbar).
+const sittingMotionPath = path.join(motionsDir, 'sitting.fbx');
+const lyingMotionPath = path.join(motionsDir, 'lounge.fbx');
+const hideMotionPath = path.join(motionsDir, 'peeking.fbx');
 // Startup diagnostics: installed-build failures are otherwise invisible.
 function debugLog(msg) {
   try {
@@ -188,6 +192,10 @@ const DEFAULT_SETTINGS = {
   camera: null,
   chatbarVisible: true,
   brightness: 1.2,
+  perchSitOffset: 255,
+  cameraAdjust: false,
+  fps: 45,
+  perchLoungeOffset: 110,
   windowSize: 'medium',
   shadow: true,
   alwaysOnTop: true,
@@ -218,6 +226,7 @@ const DEFAULT_SETTINGS = {
   fureaiMode: false,
   // Speech bubble placement: 'top' | 'bottom' (above the chat bar).
   bubblePosition: 'top',
+  chatPosition: 'bottom',
   // Web search summary for questions needing current info
   // (weather/news/prices/...). No API key: DuckDuckGo HTML, Bing RSS fallback.
   webSearch: true,
@@ -261,6 +270,15 @@ function applySettings(patch) {
     win.setIgnoreMouseEvents(settings.clickThrough || gameModeActive, { forward: true });
     if (settings.avatarVisible) { if (!win.isVisible()) win.show(); }
     else if (win.isVisible()) win.hide();
+    if ((patch.perchSitOffset !== undefined || patch.perchLoungeOffset !== undefined)
+        && perchTopDip !== null && perchModeMain) {
+      const b = win.getBounds();
+      const offset = perchModeMain === 'lounge' ? (settings.perchLoungeOffset ?? 110) : (settings.perchSitOffset ?? 255);
+      const y = Math.round(perchTopDip - b.height + offset);
+      win.setBounds({ x: b.x, y, width: b.width, height: b.height });
+      settings.windowPos = { x: b.x, y };
+      saveSettings();
+    }
     win.webContents.send('settings:changed', publicSettings());
   }
   rebuildTrayMenu();
@@ -362,6 +380,10 @@ ipcMain.handle('settings:save', (_event, patch) => {
   if (patch?.camera === null) clean.camera = null;
   else if (patch?.camera && Number.isFinite(patch.camera.px)) clean.camera = patch.camera;
   if (Number.isFinite(patch?.brightness)) clean.brightness = Math.min(2, Math.max(0.3, patch.brightness));
+  if (typeof patch?.cameraAdjust === 'boolean') clean.cameraAdjust = patch.cameraAdjust;
+  if ([30, 45, 60].includes(patch?.fps)) clean.fps = patch.fps;
+  if (Number.isFinite(patch?.perchSitOffset)) clean.perchSitOffset = Math.min(300, Math.max(-400, patch.perchSitOffset));
+  if (Number.isFinite(patch?.perchLoungeOffset)) clean.perchLoungeOffset = Math.min(300, Math.max(-400, patch.perchLoungeOffset));
   if (typeof patch?.weatherPlace === 'string') clean.weatherPlace = patch.weatherPlace.trim();
   if (typeof patch?.ttsEnabled === 'boolean') clean.ttsEnabled = patch.ttsEnabled;
   if (typeof patch?.ttsUrl === 'string' && patch.ttsUrl.trim()) clean.ttsUrl = patch.ttsUrl.trim().replace(/\/$/,'');
@@ -372,6 +394,7 @@ ipcMain.handle('settings:save', (_event, patch) => {
   if (['ctrlRight', 'altRight', 'shiftRight'].includes(patch?.pttKey)) clean.pttKey = patch.pttKey;
   if (['auto', 'on', 'off'].includes(patch?.gameMode)) clean.gameMode = patch.gameMode;
   if (['top', 'bottom'].includes(patch?.bubblePosition)) clean.bubblePosition = patch.bubblePosition;
+  if (['top', 'bottom'].includes(patch?.chatPosition)) clean.chatPosition = patch.chatPosition;
   if (Number.isFinite(patch?.vramThresholdOnGB)) clean.vramThresholdOnGB = Math.max(0, patch.vramThresholdOnGB);
   if (Number.isFinite(patch?.vramThresholdOffGB)) clean.vramThresholdOffGB = Math.max(0, patch.vramThresholdOffGB);
   if (Array.isArray(patch?.games)) {
@@ -649,6 +672,10 @@ ipcMain.on('avatar:quick-menu', async () => {
         { label: 'ポモドーロ', click: () => openTimerWindow('pomodoro') },
         { label: '停止', click: () => stopTimer(false) },
       ],
+    },
+    {
+      label: 'カメラ調整モード', type: 'checkbox', checked: !!settings.cameraAdjust,
+      click: (item) => { applySettings({ cameraAdjust: item.checked }); if (!item.checked && win) win.webContents.send('camera:save'); },
     },
     { label: '設定画面', click: openSettingsWindow },
     { type: 'separator' },
@@ -1079,10 +1106,10 @@ function setupPtt() {
 // dragging. Always set the full bounds (position AND size) and snap
 // the size back whenever anything changes it.
 const WINDOW_SIZES = {
-  small: { width: 315, height: 480 },
-  medium: { width: 420, height: 640 },
-  large: { width: 525, height: 800 },
-  xlarge: { width: 630, height: 960 },
+  small: { width: 640, height: 640 },
+  medium: { width: 800, height: 800 },
+  large: { width: 960, height: 960 },
+  xlarge: { width: 1120, height: 1120 },
 };
 function winSize() { return WINDOW_SIZES[settings.windowSize] || WINDOW_SIZES.medium; }
 let enforcingSize = false;
@@ -1111,6 +1138,77 @@ ipcMain.on('window:move-by', (_event, dx, dy) => {
   savePosTimer = setTimeout(saveSettings, 500);
 });
 let savePosTimer = null;
+
+let hitTestIgnore = false;
+ipcMain.on('window:hit-test', (_e, hit) => {
+  if (!win) return;
+  const ignore = !hit && !settings.cameraAdjust && !settings.clickThrough && !gameModeActive;
+  if (ignore === hitTestIgnore) return;
+  hitTestIgnore = ignore;
+  win.setIgnoreMouseEvents(ignore || settings.clickThrough || gameModeActive, { forward: true });
+});
+ipcMain.on('perch:mode', (_e, mode) => {
+  perchModeMain = mode;
+  if (win && perchTopDip !== null && (mode === 'sit' || mode === 'lounge')) {
+    const b = win.getBounds();
+    const offset = mode === 'lounge' ? (settings.perchLoungeOffset ?? 110) : (settings.perchSitOffset ?? 255);
+    const y = Math.round(perchTopDip - b.height + offset);
+    win.setBounds({ x: b.x, y, width: b.width, height: b.height });
+    settings.windowPos = { x: b.x, y };
+    saveSettings();
+  }
+});
+ipcMain.on('window:drag-end', () => {
+  if (app.isPackaged || !win) return;
+  const { execFile } = require('child_process');
+  execFile('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(__dirname.replace('app.asar', 'app.asar.unpacked'), 'perch.ps1')],
+    { timeout: 4000, windowsHide: true }, (err, stdout) => {
+      if (err || !win || win.isDestroyed()) { debugLog('snap err ' + (err && err.message)); return; }
+      const b = win.getBounds();
+      const scale = screen.getDisplayMatching(b).scaleFactor || 1;
+      // Judge by the hips-down region (~55% down the window), not
+      // the window bottom with the chat bar below her feet.
+      const hip = (b.y + b.height * 0.55) * scale;
+      const left = b.x * scale, right = (b.x + b.width) * scale;
+      let best = null;
+      for (const line of String(stdout).split(/\r?\n/)) {
+        if (!line.trim()) continue;
+        let w; try { w = JSON.parse(line); } catch { continue; }
+        if (!w || /Dear VRM/i.test(w.title || '')) continue;
+        if (w.right - w.left < 200 || w.bottom - w.top < 100) continue;
+        const overlap = Math.min(right, w.right) - Math.max(left, w.left);
+        const gap = hip - w.top;
+        debugLog('snap cand "' + w.title + '" overlap=' + Math.round(overlap) + ' gap=' + Math.round(gap));
+        if (overlap > (right - left) * 0.3 && gap > -100 * scale && gap < 260 * scale) {
+          if (!best || Math.abs(gap) < Math.abs(best.gap)) best = { w, gap };
+        }
+      }
+      if (!best) {
+        // Taskbar: work area bottom edge counts as a perch too.
+        const wa = screen.getDisplayMatching(b).workArea;
+        const taskbarTop = (wa.y + wa.height) * scale;
+        const gap = hip - taskbarTop;
+        if (gap > -100 * scale && gap < 260 * scale) {
+          best = { w: { title: 'taskbar', top: taskbarTop }, gap };
+        } else return;
+      }
+      perchState = 'perch';
+      const hasSit = fs.existsSync(sittingMotionPath);
+      const hasLie = fs.existsSync(lyingMotionPath);
+      perchFlip = !perchFlip;
+      const mode = hasSit && hasLie ? (perchFlip ? 'sit' : 'lounge') : hasSit ? 'sit' : hasLie ? 'lounge' : null;
+      // Sitting hips / lounging body sit above the window bottom.
+      perchTopDip = best.w.top / scale;
+      perchModeMain = mode;
+      const offset = mode === 'lounge' ? (settings.perchLoungeOffset ?? 110) : (settings.perchSitOffset ?? 255);
+      const y = Math.round(best.w.top / scale - b.height + offset);
+      win.setBounds({ x: b.x, y, width: b.width, height: b.height });
+      settings.windowPos = { x: b.x, y };
+      saveSettings();
+      debugLog('snap to "' + best.w.title + '" y=' + y + ' mode=' + mode);
+      win.webContents.send('perch:state', mode);
+    });
+});
 
 function createWindow() {
   const { workArea } = screen.getPrimaryDisplay();
@@ -1162,6 +1260,9 @@ function createWindow() {
     waving: fileUrl(wavingMotionPath),
     bashful: fileUrl(bashfulMotionPath),
     reactions: reactionUrls.join('|'),
+    sitting: fs.existsSync(sittingMotionPath) ? fileUrl(sittingMotionPath) : '',
+    lying: fs.existsSync(lyingMotionPath) ? fileUrl(lyingMotionPath) : '',
+    hide: fs.existsSync(hideMotionPath) ? fileUrl(hideMotionPath) : '',
   });
   win.webContents.on('console-message', (_e, level, message) => { if (level >= 2) debugLog('console: ' + String(message).slice(0, 500)); });
   win.webContents.on('did-fail-load', (_e, code, desc, url) => debugLog('did-fail-load ' + code + ' ' + desc + ' ' + url));
@@ -1181,6 +1282,61 @@ function createWindow() {
     saveSettings();
   });
   win.on('closed', () => { win = null; });
+  startPerchPoller();
+}
+
+// Dev-only: detect the avatar window resting on another window's top
+// edge and tell the renderer to sit/lie there. Uses a PowerShell
+// helper (EnumWindows) so no native dependency is needed.
+let perchTimer = null;
+let perchState = null;
+let perchFlip = false;
+let perchTopDip = null;
+let perchModeMain = null;
+function startPerchPoller() {
+  if (perchTimer) return;
+  const { execFile } = require('child_process');
+  perchTimer = setInterval(() => {
+    if (!win || win.isDestroyed()) return;
+    execFile('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(__dirname.replace('app.asar', 'app.asar.unpacked'), 'perch.ps1')],
+      { timeout: 4000, windowsHide: true }, (err, stdout) => {
+        if (!win || win.isDestroyed()) return;
+        if (err) { debugLog('perch err ' + err.message); return; }
+        const b = win.getBounds();
+        const scale = screen.getDisplayMatching(b).scaleFactor || 1;
+        const bottom = (b.y + b.height) * scale;
+        const left = b.x * scale, right = (b.x + b.width) * scale;
+        let found = null;
+        for (const line of String(stdout).split(/\r?\n/)) {
+          if (!line.trim()) continue;
+          let w; try { w = JSON.parse(line); } catch { continue; }
+          if (!w || /Dear VRM/i.test(w.title || '')) continue;
+          if (w.right - w.left < 200 || w.bottom - w.top < 100) continue;
+          const overlap = Math.min(right, w.right) - Math.max(left, w.left);
+          const gap = bottom - w.top;
+          if (overlap > (right - left) * 0.4 && gap > -260 * scale && gap < 160 * scale) { found = w; break; }
+        }
+        // Screen edge: avatar window touching left/right display edge.
+        const disp = screen.getDisplayMatching(b);
+        const wa = disp.bounds;
+        const atEdge = b.x <= wa.x + 24 || b.x + b.width >= wa.x + wa.width - 24;
+        const next = atEdge && fs.existsSync(hideMotionPath) ? 'edge' : perchState === 'perch' ? 'perch' : found ? 'perch' : null;
+        if (next === perchState) return;
+        perchState = next;
+        let mode = null;
+        if (next === 'edge') { mode = 'hide'; debugLog('perch edge hide'); }
+        else if (found) {
+          const hasSit = fs.existsSync(sittingMotionPath);
+          const hasLie = fs.existsSync(lyingMotionPath);
+          perchFlip = !perchFlip;
+          mode = hasSit && hasLie ? (perchFlip ? 'sit' : 'lounge') : hasSit ? 'sit' : hasLie ? 'lounge' : null;
+          perchTopDip = found.top / scale;
+          perchModeMain = mode;
+          debugLog('perch on "' + found.title + '" mode=' + mode);
+        }
+        win.webContents.send('perch:state', mode);
+      });
+  }, 1500);
 }
 
 function openSettingsWindow(anchor) {
