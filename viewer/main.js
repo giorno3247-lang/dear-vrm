@@ -361,7 +361,7 @@ ipcMain.handle('settings:save', (_event, patch) => {
   if (typeof patch?.ttsUrl === 'string' && patch.ttsUrl.trim()) clean.ttsUrl = patch.ttsUrl.trim().replace(/\/$/,'');
   if (typeof patch?.ttsVoice === 'string' && patch.ttsVoice.trim()) clean.ttsVoice = patch.ttsVoice.trim();
   if (Number.isFinite(patch?.ttsSeed)) clean.ttsSeed = Math.round(patch.ttsSeed);
-  if (['tiny', 'base', 'small'].includes(patch?.whisperModel)) clean.whisperModel = patch.whisperModel;
+  if (['tiny', 'base', 'small', 'medium', 'large'].includes(patch?.whisperModel)) clean.whisperModel = patch.whisperModel;
   if (['auto', 'on', 'off'].includes(patch?.gameMode)) clean.gameMode = patch.gameMode;
   if (['top', 'bottom'].includes(patch?.bubblePosition)) clean.bubblePosition = patch.bubblePosition;
   if (Number.isFinite(patch?.vramThresholdOnGB)) clean.vramThresholdOnGB = Math.max(0, patch.vramThresholdOnGB);
@@ -962,9 +962,9 @@ ipcMain.handle('tts:fureai', async (_event, index) => {
 // Voice input: bundled whisper.cpp (resources/whisper/whisper-cli.exe).
 // The model itself is downloaded from the settings screen into
 // %APPDATA%\dear-vrm\models and removed on uninstall (not on update).
-const WHISPER_MODELS = { tiny: 75, base: 142, small: 466 }; // MB, for display
+const WHISPER_MODELS = { tiny: 'ggml-tiny.bin', base: 'ggml-base.bin', small: 'ggml-small.bin', medium: 'ggml-medium.bin', large: 'ggml-large-v3.bin' };
 function whisperModelPath(model) {
-  return path.join(app.getPath('userData'), 'models', `ggml-${model}.bin`);
+  return path.join(app.getPath('userData'), 'models', WHISPER_MODELS[model]);
 }
 function whisperCliPath() {
   return app.isPackaged
@@ -987,7 +987,7 @@ ipcMain.handle('whisper:download', async (event, model) => {
   const tmp = dest + '.part';
   whisperDownload = { model, received: 0, total: 0 };
   try {
-    const res = await fetch(`https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-${model}.bin`);
+    const res = await fetch(`https://huggingface.co/ggerganov/whisper.cpp/resolve/main/${WHISPER_MODELS[model]}`);
     if (!res.ok) throw new Error('download failed: ' + res.status);
     whisperDownload.total = Number(res.headers.get('content-length')) || 0;
     const out = fs.createWriteStream(tmp);
