@@ -1,5 +1,7 @@
-// Retarget a Mixamo FBX animation onto a VRM humanoid rig.
+// Retarget an FBX animation onto a VRM humanoid rig.
 // Based on the approach in @pixiv/three-vrm examples (loadMixamoAnimation).
+// Source rigs: Mixamo (mixamorig*) and VRM standard bones (J_Bip_*),
+// e.g. motions made in Blender on a VRM model's armature.
 import * as THREE from 'three';
 import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
 
@@ -58,6 +60,49 @@ const mixamoVRMRigMap = {
   mixamorigRightToeBase: 'rightToes',
 };
 
+// VRM standard bone names (VRoid / VRM addon in Blender) -> three-vrm
+// humanoid bone names.
+const vrmBoneRigMap = {
+  J_Bip_C_Hips: 'hips',
+  J_Bip_C_Spine: 'spine',
+  J_Bip_C_Chest: 'chest',
+  J_Bip_C_UpperChest: 'upperChest',
+  J_Bip_C_Neck: 'neck',
+  J_Bip_C_Head: 'head',
+};
+for (const [prefix, side] of [['J_Bip_L_', 'left'], ['J_Bip_R_', 'right']]) {
+  const bones = {
+    Shoulder: 'Shoulder',
+    UpperArm: 'UpperArm',
+    LowerArm: 'LowerArm',
+    Hand: 'Hand',
+    Thumb1: 'ThumbMetacarpal',
+    Thumb2: 'ThumbProximal',
+    Thumb3: 'ThumbDistal',
+    Index1: 'IndexProximal',
+    Index2: 'IndexIntermediate',
+    Index3: 'IndexDistal',
+    Middle1: 'MiddleProximal',
+    Middle2: 'MiddleIntermediate',
+    Middle3: 'MiddleDistal',
+    Ring1: 'RingProximal',
+    Ring2: 'RingIntermediate',
+    Ring3: 'RingDistal',
+    Little1: 'LittleProximal',
+    Little2: 'LittleIntermediate',
+    Little3: 'LittleDistal',
+    UpperLeg: 'UpperLeg',
+    LowerLeg: 'LowerLeg',
+    Foot: 'Foot',
+    ToeBase: 'Toes',
+  };
+  for (const [src, dst] of Object.entries(bones)) {
+    vrmBoneRigMap[prefix + src] = side + dst;
+  }
+}
+
+const rigMap = { ...mixamoVRMRigMap, ...vrmBoneRigMap };
+
 export async function loadMixamoAnimation(url, vrm) {
   const loader = new FBXLoader();
   const asset = await loader.loadAsync(url);
@@ -72,7 +117,7 @@ export async function loadMixamoAnimation(url, vrm) {
 
   for (const track of clip.tracks) {
     const [mixamoRigName, propertyName] = track.name.split('.');
-    const vrmBoneName = mixamoVRMRigMap[mixamoRigName];
+    const vrmBoneName = rigMap[mixamoRigName];
     if (!vrmBoneName) continue;
     const vrmNode = vrm.humanoid.getNormalizedBoneNode(vrmBoneName);
     const mixamoRigNode = asset.getObjectByName(mixamoRigName);
