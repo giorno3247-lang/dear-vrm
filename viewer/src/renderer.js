@@ -453,7 +453,20 @@ async function init() {
         const a = mixer.clipAction(c);
         a.setLoop(THREE.LoopRepeat, Infinity);
         assign(a);
-      } catch (e) { console.warn('Perch motion failed', e); }
+        // Max value change across tracks: ~0 means the FBX exported
+        // without any actual motion (e.g. keyframes lost on export).
+        let maxVar = 0;
+        for (const t of c.tracks) {
+          const stride = t.getValueSize();
+          for (let i = stride; i < t.values.length; i++) {
+            maxVar = Math.max(maxVar, Math.abs(t.values[i] - t.values[i % stride]));
+          }
+        }
+        window.viewerConfig?.logError?.('perch motion loaded url=' + url + ' duration=' + c.duration.toFixed(2) + ' tracks=' + c.tracks.length + ' maxVar=' + maxVar.toFixed(4));
+      } catch (e) {
+        console.warn('Perch motion failed', e);
+        window.viewerConfig?.logError?.('perch motion failed url=' + url + ' err=' + (e && e.message));
+      }
     }
     for (const url of reactionUrls) {
       try {
