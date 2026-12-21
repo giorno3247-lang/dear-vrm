@@ -165,7 +165,12 @@ function syntheticRestWorldQuaternion(node) {
   for (let n = node; n; n = n.parent) chain.unshift(n);
   const world = new THREE.Quaternion();
   for (const n of chain) {
-    if (!(n.name in normalizedBoneRigMap) || normalizedRestFromFbx.has(n.name)) {
+    if (n.name === 'root') {
+      // The armature's root bone rests at a plain X-90 axis conversion;
+      // its FBX node value is the posed sway at export time.
+      world.multiply(new THREE.Quaternion().setFromEuler(
+        new THREE.Euler(Math.PI / 2, 0, 0, 'ZYX')));
+    } else if (!(n.name in normalizedBoneRigMap) || normalizedRestFromFbx.has(n.name)) {
       world.multiply(n.quaternion);
     } else if (normalizedRestEuler[n.name]) {
       const [x, y, z] = normalizedRestEuler[n.name];
@@ -205,6 +210,23 @@ function pickClip(animations, url) {
     || animations[0];
 }
 
+// Sample a keyframe track at time t (lerp for vectors, slerp for quats).
+function sampleTrack(track, t, out, isQuat) {
+  const times = track.times, values = track.values, stride = isQuat ? 4 : 3;
+  let i = 0;
+  while (i < times.length - 2 && times[i + 1] < t) i++;
+  const t0 = times[i], t1 = times[Math.min(i + 1, times.length - 1)];
+  const a = t1 > t0 ? THREE.MathUtils.clamp((t - t0) / (t1 - t0), 0, 1) : 0;
+  if (isQuat) {
+    const q0 = new THREE.Quaternion().fromArray(values, i * stride);
+    const q1 = new THREE.Quaternion().fromArray(values, Math.min(i + 1, times.length - 1) * stride);
+    return out.copy(q0).slerp(q1, a);
+  }
+  const v0 = new THREE.Vector3().fromArray(values, i * stride);
+  const v1 = new THREE.Vector3().fromArray(values, Math.min(i + 1, times.length - 1) * stride);
+  return out.copy(v0).lerp(v1, a);
+}
+
 export async function loadMixamoAnimation(url, vrm) {
   const loader = new FBXLoader();
   const asset = await loader.loadAsync(url);
@@ -216,12 +238,57 @@ export async function loadMixamoAnimation(url, vrm) {
       + ' available=' + asset.animations.map((c) => c.name).join(','));
   }
 
+  // Blender motions may animate the armature's root bone (e.g. rotating
+  // the whole body about a 3D-cursor pivot for a hanging sway). 'root'
+  // has no VRM counterpart, so fold its motion into hips: the composed
+  // hips track is relative to the armature, and its position is remapped
+  // from the armature's Z-up frame to VRM's Y-up frame.
+  let clipTracks = clip.tracks;
+  let hipsComposed = false;
+  const rootQuatTrack = clipTracks.find((t) => t.name === 'root.quaternion');
+  const rootPosTrack = clipTracks.find((t) => t.name === 'root.position');
+  const hipsNode = asset.getObjectByName('hips');
+  if ((rootQuatTrack || rootPosTrack) && hipsNode?.parent?.name === 'root') {
+    const rootNode = hipsNode.parent;
+    const qRoot = new THREE.Quaternion(), qHips = new THREE.Quaternion();
+    const pRoot = new THREE.Vector3(), pHips = new THREE.Vector3();
+    clipTracks = clipTracks.map((track) => {
+      if (track.name === 'hips.quaternion' && rootQuatTrack) {
+        const values = Array.from(track.values);
+        for (let i = 0; i < track.times.length; i++) {
+          sampleTrack(rootQuatTrack, track.times[i], qRoot, true);
+          qHips.fromArray(values, i * 4);
+          qRoot.multiply(qHips).toArray(values, i * 4);
+        }
+        hipsComposed = true;
+        return new THREE.QuaternionKeyframeTrack(track.name, track.times, values);
+      }
+      if (track.name === 'hips.position' && (rootQuatTrack || rootPosTrack)) {
+        const values = Array.from(track.values);
+        for (let i = 0; i < track.times.length; i++) {
+          if (rootQuatTrack) sampleTrack(rootQuatTrack, track.times[i], qRoot, true);
+          else qRoot.copy(rootNode.quaternion);
+          if (rootPosTrack) sampleTrack(rootPosTrack, track.times[i], pRoot, false);
+          else pRoot.copy(rootNode.position);
+          pHips.fromArray(values, i * 3).applyQuaternion(qRoot).add(pRoot);
+          // Armature frame is Z-up; VRM is Y-up: (x, y, z) -> (x, z, -y).
+          values[i * 3] = pHips.x;
+          values[i * 3 + 1] = pHips.z;
+          values[i * 3 + 2] = -pHips.y;
+        }
+        hipsComposed = true;
+        return new THREE.VectorKeyframeTrack(track.name, track.times, values);
+      }
+      return track;
+    });
+  }
+
   const tracks = [];
   const restRotationInverse = new THREE.Quaternion();
   const parentRestWorldRotation = new THREE.Quaternion();
   const quatA = new THREE.Quaternion();
 
-  for (const track of clip.tracks) {
+  for (const track of clipTracks) {
     const dot = track.name.lastIndexOf('.');
     const mixamoRigName = track.name.slice(0, dot);
     const propertyName = track.name.slice(dot + 1);
@@ -234,7 +301,10 @@ export async function loadMixamoAnimation(url, vrm) {
     if (track instanceof THREE.QuaternionKeyframeTrack) {
       if (mixamoRigName in normalizedBoneRigMap) {
         restRotationInverse.copy(syntheticRestWorldQuaternion(mixamoRigNode)).invert();
-        parentRestWorldRotation.copy(syntheticRestWorldQuaternion(mixamoRigNode.parent));
+        // Composed hips motion is relative to the armature, above root.
+        const parentNode = (hipsComposed && vrmBoneName === 'hips')
+          ? mixamoRigNode.parent.parent : mixamoRigNode.parent;
+        parentRestWorldRotation.copy(syntheticRestWorldQuaternion(parentNode));
       } else {
         mixamoRigNode.getWorldQuaternion(restRotationInverse).invert();
         mixamoRigNode.parent.getWorldQuaternion(parentRestWorldRotation);
@@ -255,8 +325,9 @@ export async function loadMixamoAnimation(url, vrm) {
       // Blender exports carry them for every bone, Mixamo only for hips.
       if (vrmBoneName !== 'hips') continue;
       // Mixamo units are centimetres, Blender's are metres; VRM is metres.
+      // Composed hips values are already in VRM-frame metres.
       const maxAbs = Math.max(...Array.from(track.values, Math.abs));
-      const scale = maxAbs > 10 ? 0.01 : 1;
+      const scale = hipsComposed ? 1 : (maxAbs > 10 ? 0.01 : 1);
       const isVrm0 = vrm.meta?.metaVersion === '0';
       const values = Array.from(track.values, (v, i) =>
         (isVrm0 && i % 3 !== 1 ? -v : v) * scale);
