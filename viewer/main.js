@@ -116,6 +116,16 @@ ipcMain.handle('startup:set', (_e, enabled) => {
   return { supported: app.isPackaged, registered: app.isPackaged && app.getLoginItemSettings().openAtLogin };
 });
 ipcMain.handle('settings:open-readme', () => shell.openExternal('https://github.com/giorno3247-lang/dear-vrm#readme'));
+ipcMain.handle('credits:open-licenses', async () => {
+  // Packaged: extraResources puts it in the install folder.
+  // Dev: it lives next to main.js in the repo.
+  const candidates = app.isPackaged
+    ? [path.join(installDir, 'THIRD-PARTY-NOTICES.txt'), path.join(__dirname, 'THIRD-PARTY-NOTICES.txt')]
+    : [path.join(__dirname, 'THIRD-PARTY-NOTICES.txt'), path.join(installDir, 'THIRD-PARTY-NOTICES.txt')];
+  const file = candidates.find((f) => fs.existsSync(f));
+  if (!file) return false;
+  return (await shell.openPath(file)) === '';
+});
 ipcMain.handle('settings:open-folder', async (_e, kind) => {
   const dir = kind === 'motions' ? motionsDir : kind === 'timer' ? timerDir : kind === 'fureai' ? fureaiDir : installDir;
   try { fs.mkdirSync(dir, { recursive: true }); } catch {}
@@ -1576,7 +1586,10 @@ function openCreditsWindow() {
   creditsWin = new BrowserWindow({
     width: 440, height: 560, title: 'クレジット',
     icon: appIcon(), autoHideMenuBar: true, alwaysOnTop: true,
-    webPreferences: { nodeIntegration: false, contextIsolation: true },
+    webPreferences: {
+      nodeIntegration: false, contextIsolation: true,
+      preload: path.join(__dirname, 'credits-preload.js'),
+    },
   });
   creditsWin.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https:\/\//.test(url)) shell.openExternal(url);
