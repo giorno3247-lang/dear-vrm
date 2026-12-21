@@ -1277,6 +1277,9 @@ ipcMain.on('window:drag-end', () => {
         } else return;
       }
       perchState = 'perch';
+      perchTargetHwnd = best.w.hwnd ?? null;
+      perchTargetTitle = best.w.title;
+      perchMissCount = 0;
       const hasSit = fs.existsSync(sittingMotionPath);
       const hasLie = fs.existsSync(lyingMotionPath);
       perchFlip = !perchFlip;
@@ -1377,6 +1380,11 @@ let perchState = null;
 let perchFlip = false;
 let perchTopDip = null;
 let perchModeMain = null;
+// Window she is sitting on (hwnd from perch.ps1), so minimizing or
+// closing it can drop her back to standing. null for the taskbar.
+let perchTargetHwnd = null;
+let perchTargetTitle = null;
+let perchMissCount = 0;
 function startPerchPoller() {
   if (perchTimer) return;
   const { execFile } = require('child_process');
@@ -1391,14 +1399,35 @@ function startPerchPoller() {
         const bottom = (b.y + b.height) * scale;
         const left = b.x * scale, right = (b.x + b.width) * scale;
         let found = null;
+        let targetSeen = false;
         for (const line of String(stdout).split(/\r?\n/)) {
           if (!line.trim()) continue;
           let w; try { w = JSON.parse(line); } catch { continue; }
-          if (!w || /Dear VRM/i.test(w.title || '')) continue;
+          if (!w) continue;
+          if (perchTargetHwnd !== null && w.hwnd === perchTargetHwnd) targetSeen = true;
+          if (/Dear VRM/i.test(w.title || '')) continue;
           if (w.right - w.left < 200 || w.bottom - w.top < 100) continue;
           const overlap = Math.min(right, w.right) - Math.max(left, w.left);
           const gap = bottom - w.top;
-          if (overlap > (right - left) * 0.4 && gap > -260 * scale && gap < 160 * scale) { found = w; break; }
+          if (!found && overlap > (right - left) * 0.4 && gap > -260 * scale && gap < 160 * scale) found = w;
+        }
+        // Sitting window minimized/closed/hidden: it drops out of the
+        // list (perch.ps1 skips iconic/invisible windows). Require a
+        // few consecutive misses so a transient hiccup does not drop
+        // her. Taskbar perch has no target and is exempt.
+        if (perchState === 'perch' && perchTargetHwnd !== null) {
+          if (targetSeen) perchMissCount = 0;
+          else if (++perchMissCount >= 3) {
+            debugLog('perch target gone "' + perchTargetTitle + '", standing up');
+            perchState = null;
+            perchTargetHwnd = null;
+            perchTargetTitle = null;
+            perchMissCount = 0;
+            perchTopDip = null;
+            perchModeMain = null;
+            win.webContents.send('perch:state', null);
+            return;
+          }
         }
         // Screen edge: avatar window touching left/right display edge.
         const disp = screen.getDisplayMatching(b);
@@ -1407,6 +1436,7 @@ function startPerchPoller() {
         const next = atEdge && fs.existsSync(hideMotionPath) ? 'edge' : perchState === 'perch' ? 'perch' : found ? 'perch' : null;
         if (next === perchState) return;
         perchState = next;
+        if (next === null) { perchTargetHwnd = null; perchTargetTitle = null; perchMissCount = 0; perchTopDip = null; perchModeMain = null; }
         let mode = null;
         if (next === 'edge') { mode = 'hide'; debugLog('perch edge hide'); }
         else if (found) {
@@ -1416,6 +1446,9 @@ function startPerchPoller() {
           mode = hasSit && hasLie ? (perchFlip ? 'sit' : 'lounge') : hasSit ? 'sit' : hasLie ? 'lounge' : null;
           perchTopDip = found.top / scale;
           perchModeMain = mode;
+          perchTargetHwnd = found.hwnd ?? null;
+          perchTargetTitle = found.title;
+          perchMissCount = 0;
           debugLog('perch on "' + found.title + '" mode=' + mode);
         }
         win.webContents.send('perch:state', mode);

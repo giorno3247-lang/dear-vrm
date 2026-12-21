@@ -21,7 +21,7 @@ public class PerchWin {
         GetWindowText(h, sb, 256);
         RECT r;
         if (sb.Length > 0 && GetWindowRect(h, out r)) {
-          lines.Add("{\"title\":\"" + Esc(sb.ToString()) + "\",\"left\":" + r.Left +
+          lines.Add("{\"hwnd\":" + h.ToInt64() + ",\"title\":\"" + Esc(sb.ToString()) + "\",\"left\":" + r.Left +
             ",\"top\":" + r.Top + ",\"right\":" + r.Right + ",\"bottom\":" + r.Bottom + "}");
         }
       }
