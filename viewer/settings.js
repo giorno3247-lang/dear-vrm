@@ -55,6 +55,14 @@ async function load() {
   $('system-prompt').value = s.systemPrompt || '';
   $('vrm-path').value = s.vrmPath || '';
   $('weather-place').value = s.weatherPlace || '';
+  const timerLines = s.timerLines || {};
+  $('line-alarm').value = timerLines.alarm || '';
+  $('line-time').value = timerLines.time || '';
+  $('line-break').value = timerLines.break || '';
+  $('line-work').value = timerLines.work || '';
+  $('line-done').value = timerLines.done || '';
+  const fureaiLines = Array.isArray(s.fureaiLines) ? s.fureaiLines : [];
+  for (let i = 0; i < 4; i++) $('line-fureai-' + i).value = fureaiLines[i] || '';
   $('tts-enabled').checked = s.ttsEnabled !== false;
   $('tts-url').value = s.ttsUrl || '';
   $('tts-voice').value = s.ttsVoice || '';
@@ -159,6 +167,14 @@ $('save').addEventListener('click', async () => {
     systemPrompt: $('system-prompt').value,
     vrmPath: $('vrm-path').value,
     weatherPlace: $('weather-place').value,
+    timerLines: {
+      alarm: $('line-alarm').value,
+      time: $('line-time').value,
+      break: $('line-break').value,
+      work: $('line-work').value,
+      done: $('line-done').value,
+    },
+    fureaiLines: [0, 1, 2, 3].map((i) => $('line-fureai-' + i).value),
     ttsEnabled: $('tts-enabled').checked,
     ttsUrl: $('tts-url').value,
     ttsVoice: $('tts-voice').value,

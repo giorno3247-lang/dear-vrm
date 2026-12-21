@@ -258,6 +258,9 @@ const DEFAULT_SETTINGS = {
   // (weather/news/prices/...). No API key: DuckDuckGo HTML, Bing RSS fallback.
   webSearch: true,
   welcomeShown: false,
+  // Editable fixed lines (empty string = use the default line).
+  timerLines: { alarm: '', time: '', break: '', work: '', done: '' },
+  fureaiLines: ['', '', '', ''],
 };
 let settings = { ...DEFAULT_SETTINGS };
 function loadSettings() {
@@ -491,6 +494,18 @@ function timerDisplay() {
 function sendTimerDisplay() {
   if (win && !win.isDestroyed()) win.webContents.send('timer:display', timerDisplay());
 }
+const DEFAULT_TIMER_LINES = {
+  alarm: '時間になりましたよ！',
+  time: '時間ですよ！',
+  break: '休憩の時間です。ゆっくりしてくださいね。',
+  work: '作業を再開しましょう！',
+  done: 'お疲れさまでした！全部終わりましたよ。',
+};
+function timerLine(key) {
+  const custom = settings.timerLines && typeof settings.timerLines[key] === 'string'
+    ? settings.timerLines[key].trim() : '';
+  return custom || DEFAULT_TIMER_LINES[key];
+}
 function notifyTimer(text, voice) {
   if (win && !win.isDestroyed()) win.webContents.send('timer:notify', { text, voice: settings.muted ? null : voice });
 }
@@ -501,7 +516,7 @@ function ensureTick() {
     if (alarmState && now >= alarmState.endsAt) {
       const gm = alarmState.gameMode;
       alarmState = null;
-      if (!gameModeActive || gm) notifyTimer('時間になりましたよ！', 'alarm');
+      if (!gameModeActive || gm) notifyTimer(timerLine('alarm'), 'alarm');
     }
     if (timerState && now >= timerState.endsAt) timerFire();
     if (!alarmState && !timerState) { clearInterval(timerTick); timerTick = null; }
@@ -518,17 +533,17 @@ function stopTimer(silent) {
 function timerFire() {
   if (!timerState) return;
   if (gameModeActive && !timerState.gameMode) { timerState = null; sendTimerDisplay(); return; }
-  if (timerState.kind === 'timer') { timerState = null; notifyTimer('時間ですよ！', 'time'); sendTimerDisplay(); return; }
+  if (timerState.kind === 'timer') { timerState = null; notifyTimer(timerLine('time'), 'time'); sendTimerDisplay(); return; }
   if (timerState.phase === 'work') {
-    if (timerState.set >= timerState.totalSets) { timerState = null; notifyTimer('お疲れさまでした！全部終わりましたよ。', 'done'); sendTimerDisplay(); return; }
+    if (timerState.set >= timerState.totalSets) { timerState = null; notifyTimer(timerLine('done'), 'done'); sendTimerDisplay(); return; }
     timerState.phase = 'break';
     timerState.endsAt = Date.now() + timerState.breakMin * 60 * 1000;
-    notifyTimer('休憩の時間です。ゆっくりしてくださいね。', 'break');
+    notifyTimer(timerLine('break'), 'break');
   } else {
     timerState.set += 1;
     timerState.phase = 'work';
     timerState.endsAt = Date.now() + timerState.work * 60 * 1000;
-    notifyTimer('作業を再開しましょう！', 'work');
+    notifyTimer(timerLine('work'), 'work');
   }
   sendTimerDisplay();
 }

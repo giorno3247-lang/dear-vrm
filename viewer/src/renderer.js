@@ -189,7 +189,9 @@ function playReaction() {
     setTimeout(updateMotion, 2600);
   }
   const index = fureaiIndex % FUREAI_LINES.length;
-  showBubble(FUREAI_LINES[index]);
+  const customLine = Array.isArray(appSettings.fureaiLines) && typeof appSettings.fureaiLines[index] === 'string'
+    ? appSettings.fureaiLines[index].trim() : '';
+  showBubble(customLine || FUREAI_LINES[index]);
   setExpression('happy', 2500);
   fureaiIndex++;
   // Pre-synthesized whole-sentence audio (assets/fureai/), played with
