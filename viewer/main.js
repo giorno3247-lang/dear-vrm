@@ -750,6 +750,17 @@ ipcMain.on('avatar:quick-menu', async () => {
       label: 'カメラ調整モード', type: 'checkbox', checked: !!settings.cameraAdjust,
       click: (item) => { applySettings({ cameraAdjust: item.checked }); if (!item.checked && win) win.webContents.send('camera:save'); },
     },
+    {
+      label: 'ゲームモード',
+      submenu: [
+        ['自動検知（EXE / VRAM）', 'auto'],
+        ['強制 ON（手動）', 'on'],
+        ['強制 OFF（手動）', 'off'],
+      ].map(([label, value]) => ({
+        label, type: 'radio', checked: settings.gameMode === value,
+        click: () => applySettings({ gameMode: value }),
+      })),
+    },
     { label: '設定画面', click: openSettingsWindow },
     { type: 'separator' },
     { label: '再起動', click: restartApp },
