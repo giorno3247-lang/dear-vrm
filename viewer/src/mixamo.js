@@ -283,6 +283,31 @@ export async function loadMixamoAnimation(url, vrm) {
     });
   }
 
+  // Blender's FBX export also writes the posed armature into the bone
+  // nodes for J_Bip rigs, so the bind pose is not the rest pose there
+  // either (an arms-down idle stays in T-pose). The VRM addon armature
+  // carries a 'T-Pose' action holding every bone's rest rotation, and
+  // "All Actions" export packs it into the file: use it as the rest
+  // pose when present. Without it, fall back to the bind pose.
+  const restClip = asset.animations.find((c) => c !== clip
+    && normalizeClipName(c.name.split('|').pop()) === 'tpose');
+  const restLocalQuats = new Map();
+  if (restClip) {
+    for (const t of restClip.tracks) {
+      if (t instanceof THREE.QuaternionKeyframeTrack) {
+        restLocalQuats.set(t.name.slice(0, t.name.lastIndexOf('.')),
+          new THREE.Quaternion().fromArray(t.values, 0));
+      }
+    }
+  }
+  function tPoseRestWorldQuaternion(node) {
+    const chain = [];
+    for (let n = node; n; n = n.parent) chain.unshift(n);
+    const world = new THREE.Quaternion();
+    for (const n of chain) world.multiply(restLocalQuats.get(n.name) || n.quaternion);
+    return world;
+  }
+
   const tracks = [];
   const restRotationInverse = new THREE.Quaternion();
   const parentRestWorldRotation = new THREE.Quaternion();
@@ -305,6 +330,9 @@ export async function loadMixamoAnimation(url, vrm) {
         const parentNode = (hipsComposed && vrmBoneName === 'hips')
           ? mixamoRigNode.parent.parent : mixamoRigNode.parent;
         parentRestWorldRotation.copy(syntheticRestWorldQuaternion(parentNode));
+      } else if (restClip && mixamoRigName in vrmBoneRigMap) {
+        restRotationInverse.copy(tPoseRestWorldQuaternion(mixamoRigNode)).invert();
+        parentRestWorldRotation.copy(tPoseRestWorldQuaternion(mixamoRigNode.parent));
       } else {
         mixamoRigNode.getWorldQuaternion(restRotationInverse).invert();
         mixamoRigNode.parent.getWorldQuaternion(parentRestWorldRotation);
