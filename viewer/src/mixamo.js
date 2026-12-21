@@ -145,6 +145,39 @@ for (const [suffix, side] of [['L', 'left'], ['R', 'right']]) {
 
 const rigMap = { ...mixamoVRMRigMap, ...vrmBoneRigMap, ...normalizedBoneRigMap };
 
+// Blender's FBX export writes the posed armature into the bone nodes, so
+// for normalized-name rigs the bind pose is NOT the rest pose: retargeting
+// against it cancels the pose itself (arms-down idle stays in T-pose).
+// Use the VRM addon humanoid armature's standard rest rotations instead.
+// Bones not listed here rest at identity; foot/toes/thumb_proximal rest
+// rotations depend on the model, so those keep the FBX node value.
+const normalizedRestEuler = {
+  shoulderL: [-90, -90, 0],
+  shoulderR: [-90, 90, 0],
+  upper_legL: [180, 0, 0],
+  upper_legR: [180, 0, 0],
+};
+const normalizedRestFromFbx = new Set([
+  'footL', 'footR', 'toesL', 'toesR', 'thumb_proximalL', 'thumb_proximalR',
+]);
+function syntheticRestWorldQuaternion(node) {
+  const chain = [];
+  for (let n = node; n; n = n.parent) chain.unshift(n);
+  const world = new THREE.Quaternion();
+  for (const n of chain) {
+    if (!(n.name in normalizedBoneRigMap) || normalizedRestFromFbx.has(n.name)) {
+      world.multiply(n.quaternion);
+    } else if (normalizedRestEuler[n.name]) {
+      const [x, y, z] = normalizedRestEuler[n.name];
+      const rad = Math.PI / 180;
+      world.multiply(new THREE.Quaternion().setFromEuler(
+        new THREE.Euler(x * rad, y * rad, z * rad, 'ZYX')));
+    }
+    // Other normalized bones rest at identity: nothing to multiply.
+  }
+  return world;
+}
+
 // Blender's "All Actions" FBX export packs every action into one file as
 // separate clips named '<armature>|<action>'. Pick the clip whose action
 // name matches the motion file name (Idle01.fbx -> 'Idle01' or 'Idle1'),
@@ -199,8 +232,13 @@ export async function loadMixamoAnimation(url, vrm) {
     if (!vrmNode || !mixamoRigNode) continue;
 
     if (track instanceof THREE.QuaternionKeyframeTrack) {
-      mixamoRigNode.getWorldQuaternion(restRotationInverse).invert();
-      mixamoRigNode.parent.getWorldQuaternion(parentRestWorldRotation);
+      if (mixamoRigName in normalizedBoneRigMap) {
+        restRotationInverse.copy(syntheticRestWorldQuaternion(mixamoRigNode)).invert();
+        parentRestWorldRotation.copy(syntheticRestWorldQuaternion(mixamoRigNode.parent));
+      } else {
+        mixamoRigNode.getWorldQuaternion(restRotationInverse).invert();
+        mixamoRigNode.parent.getWorldQuaternion(parentRestWorldRotation);
+      }
       const values = Array.from(track.values);
       for (let i = 0; i < values.length; i += 4) {
         quatA.fromArray(values.slice(i, i + 4));
