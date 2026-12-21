@@ -1289,7 +1289,19 @@ ipcMain.on('window:drag-end', () => {
         const gap = hip - taskbarTop;
         if (gap > -100 * scale && gap < 260 * scale) {
           best = { w: { title: 'taskbar', top: taskbarTop }, gap };
-        } else return;
+        } else {
+          // Dropped away from any perch: she is standing now, so
+          // clear the perch state and tell the renderer (this is
+          // what brings the chat bar back).
+          perchState = null;
+          perchTargetHwnd = null;
+          perchTargetTitle = null;
+          perchMissCount = 0;
+          perchTopDip = null;
+          perchModeMain = null;
+          win.webContents.send('perch:state', null);
+          return;
+        }
       }
       perchState = 'perch';
       perchTargetHwnd = best.w.hwnd ?? null;

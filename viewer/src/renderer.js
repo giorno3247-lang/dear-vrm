@@ -118,7 +118,18 @@ function updateMotion() {
 function setDragging(on) {
   if (draggingAvatar === on) return;
   draggingAvatar = on;
-  if (on) perchMode = null;
+  if (on) {
+    // Picking her up ends the perch locally; the main process will
+    // re-send a perch state on drop if she lands on a window again.
+    perchMode = null;
+    perchBaseMode = null;
+    clearTimeout(perchSwapTimer);
+  } else {
+    // Standing again after a drag: bring the chat bar back (it was
+    // hidden while perched). If the drop snapped to a perch, the
+    // perch:state message that follows hides it again.
+    applyChatbar();
+  }
   controls.enabled = !on && !!appSettings.cameraAdjust;
   updateMotion();
 }
@@ -346,7 +357,7 @@ let appSettings = { fureaiMode: false, gameModeActive: false, bubblePosition: 't
 function applyChatbar() {
   const bar = document.getElementById('chatbar');
   if (!bar) return;
-  bar.style.display = appSettings.chatbarVisible === false ? 'none' : 'flex';
+  bar.style.display = (perchMode || appSettings.chatbarVisible === false) ? 'none' : 'flex';
   bar.classList.toggle('chat-top', false);
 }
 function applyBubblePosition() {
