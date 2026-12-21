@@ -101,7 +101,49 @@ for (const [prefix, side] of [['J_Bip_L_', 'left'], ['J_Bip_R_', 'right']]) {
   }
 }
 
-const rigMap = { ...mixamoVRMRigMap, ...vrmBoneRigMap };
+// Normalized humanoid bone names, as exported by Blender's VRM addon
+// humanoid armature. FBXLoader strips '.' from node names, so
+// 'upper_arm.L' arrives as 'upper_armL'.
+const normalizedBoneRigMap = {
+  hips: 'hips',
+  spine: 'spine',
+  chest: 'chest',
+  upper_chest: 'upperChest',
+  neck: 'neck',
+  head: 'head',
+};
+for (const [suffix, side] of [['L', 'left'], ['R', 'right']]) {
+  const bones = {
+    shoulder: 'Shoulder',
+    upper_arm: 'UpperArm',
+    lower_arm: 'LowerArm',
+    hand: 'Hand',
+    thumb_proximal: 'ThumbMetacarpal',
+    thumb_intermediate: 'ThumbProximal',
+    thumb_distal: 'ThumbDistal',
+    index_proximal: 'IndexProximal',
+    index_intermediate: 'IndexIntermediate',
+    index_distal: 'IndexDistal',
+    middle_proximal: 'MiddleProximal',
+    middle_intermediate: 'MiddleIntermediate',
+    middle_distal: 'MiddleDistal',
+    ring_proximal: 'RingProximal',
+    ring_intermediate: 'RingIntermediate',
+    ring_distal: 'RingDistal',
+    little_proximal: 'LittleProximal',
+    little_intermediate: 'LittleIntermediate',
+    little_distal: 'LittleDistal',
+    upper_leg: 'UpperLeg',
+    lower_leg: 'LowerLeg',
+    foot: 'Foot',
+    toes: 'Toes',
+  };
+  for (const [src, dst] of Object.entries(bones)) {
+    normalizedBoneRigMap[src + suffix] = side + dst;
+  }
+}
+
+const rigMap = { ...mixamoVRMRigMap, ...vrmBoneRigMap, ...normalizedBoneRigMap };
 
 export async function loadMixamoAnimation(url, vrm) {
   const loader = new FBXLoader();
@@ -116,7 +158,9 @@ export async function loadMixamoAnimation(url, vrm) {
   const quatA = new THREE.Quaternion();
 
   for (const track of clip.tracks) {
-    const [mixamoRigName, propertyName] = track.name.split('.');
+    const dot = track.name.lastIndexOf('.');
+    const mixamoRigName = track.name.slice(0, dot);
+    const propertyName = track.name.slice(dot + 1);
     const vrmBoneName = rigMap[mixamoRigName];
     if (!vrmBoneName) continue;
     const vrmNode = vrm.humanoid.getNormalizedBoneNode(vrmBoneName);
@@ -136,11 +180,17 @@ export async function loadMixamoAnimation(url, vrm) {
       tracks.push(new THREE.QuaternionKeyframeTrack(
         `${vrmNode.name}.${propertyName}`, track.times, values,
       ));
-    } else if (track instanceof THREE.VectorKeyframeTrack) {
-      // Mixamo units are centimetres; VRM is metres.
+    } else if (track instanceof THREE.VectorKeyframeTrack && propertyName === 'position') {
+      // Only hips translation carries over; other bones' position tracks
+      // are source-rig bone offsets and would distort the model.
+      // Blender exports carry them for every bone, Mixamo only for hips.
+      if (vrmBoneName !== 'hips') continue;
+      // Mixamo units are centimetres, Blender's are metres; VRM is metres.
+      const maxAbs = Math.max(...Array.from(track.values, Math.abs));
+      const scale = maxAbs > 10 ? 0.01 : 1;
       const isVrm0 = vrm.meta?.metaVersion === '0';
       const values = Array.from(track.values, (v, i) =>
-        (isVrm0 && i % 3 !== 1 ? -v : v) * 0.01);
+        (isVrm0 && i % 3 !== 1 ? -v : v) * scale);
       tracks.push(new THREE.VectorKeyframeTrack(
         `${vrmNode.name}.${propertyName}`, track.times, values,
       ));
