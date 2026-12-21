@@ -156,7 +156,9 @@ try{const s=JSON.parse(require('fs').readFileSync(app.isPackaged ? path.join(app
   if(s.vroidModelId){const cache=path.join(app.isPackaged ? app.getPath('userData') : __dirname,'cache','vroid-'+s.vroidModelId+'.vrm'); if(fs.existsSync(cache)) vrmPath=cache; else if(s.vrmPath) vrmPath=s.vrmPath;}
   else if(s.vrmPath) vrmPath=s.vrmPath;}catch{}
 const motionPath = process.env.MOTION_PATH
-  || path.join(motionsDir, 'Idle.fbx');
+  || (fs.existsSync(path.join(motionsDir, 'Idle.fbx'))
+    ? path.join(motionsDir, 'Idle.fbx')
+    : path.join(motionsDir, 'Idle01.fbx'));
 const hangingMotionPath = process.env.HANGING_MOTION_PATH
   || (fs.existsSync(path.join(motionsDir, 'Hanging.fbx'))
     ? path.join(motionsDir, 'Hanging.fbx')
