@@ -523,6 +523,21 @@ renderer.setAnimationLoop(() => {
     lastFrameAt = now;
   }
   const delta = clock.getDelta();
+  // Remove last frame's gaze offset before the mixer runs: motions with
+  // head/neck tracks overwrite the rotation every frame, motions without
+  // keep it. Subtracting first, then adding the full new offset after
+  // the mixer, works for both. (Delta-only addition vanished on motions
+  // that reset the head each frame, e.g. standing idle.)
+  try {
+    for (const name of ['head', 'neck']) {
+      const bone = currentVrm?.humanoid?.getNormalizedBoneNode(name);
+      if (!bone) continue;
+      bone.rotation.y -= bone.userData.gazeAppliedYaw || 0;
+      bone.rotation.x -= bone.userData.gazeAppliedPitch || 0;
+      bone.userData.gazeAppliedYaw = 0;
+      bone.userData.gazeAppliedPitch = 0;
+    }
+  } catch {}
   if (mixer) mixer.update(delta);
   // Head turn toward cursor (on top of animation).
   try {
@@ -530,20 +545,25 @@ renderer.setAnimationLoop(() => {
     const neck = currentVrm?.humanoid?.getNormalizedBoneNode('neck');
     if (head && pointerInWindow) {
       const isVrm0 = currentVrm.meta?.metaVersion === '0';
-      // Standing: a bit more head turn. Perched keeps the narrower range.
-      const yawGain = perchMode ? 0.45 : 1.22, pitchGain = perchMode ? 0.3 : 0.79;
+      // Same gains standing and perched: with the offset actually
+      // applied, standing now moves as much as lounging does.
+      // Cursor NDC is scaled in main.js, so at the window edge
+      // |x| is about 0.33 and |y| about 0.42.
+      const yawGain = 0.45, pitchGain = 0.3;
       const yaw = pointerNdc.x * yawGain, pitch = (isVrm0 ? 1 : -1) * pointerNdc.y * pitchGain;
-      head.rotation.y += (yaw - (head.userData.gazeYaw || 0)) * 0.15;
-      head.rotation.x += (pitch - (head.userData.gazePitch || 0)) * 0.15;
       head.userData.gazeYaw = (head.userData.gazeYaw || 0) + (yaw - (head.userData.gazeYaw || 0)) * 0.15;
       head.userData.gazePitch = (head.userData.gazePitch || 0) + (pitch - (head.userData.gazePitch || 0)) * 0.15;
+      head.rotation.y += head.userData.gazeYaw;
+      head.rotation.x += head.userData.gazePitch;
+      head.userData.gazeAppliedYaw = head.userData.gazeYaw;
+      head.userData.gazeAppliedPitch = head.userData.gazePitch;
       if (neck) {
-        // Delta form like the head: adding the full gaze every frame
-        // spins the neck forever when no motion resets it each frame.
-        neck.rotation.y += (head.userData.gazeYaw * 0.35 - (neck.userData.gazeYaw || 0)) * 0.15;
-        neck.rotation.x += (head.userData.gazePitch * 0.35 - (neck.userData.gazePitch || 0)) * 0.15;
         neck.userData.gazeYaw = (neck.userData.gazeYaw || 0) + (head.userData.gazeYaw * 0.35 - (neck.userData.gazeYaw || 0)) * 0.15;
         neck.userData.gazePitch = (neck.userData.gazePitch || 0) + (head.userData.gazePitch * 0.35 - (neck.userData.gazePitch || 0)) * 0.15;
+        neck.rotation.y += neck.userData.gazeYaw;
+        neck.rotation.x += neck.userData.gazePitch;
+        neck.userData.gazeAppliedYaw = neck.userData.gazeYaw;
+        neck.userData.gazeAppliedPitch = neck.userData.gazePitch;
       }
     }
   } catch {}
