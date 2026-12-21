@@ -198,7 +198,54 @@ async function loadVroidModels() {
   const r = await window.viewerConfig.vroidModels();
   if (!r.ok) { status.textContent = r.error; return; }
   status.textContent = 'ログイン済みです。';
-  const render = (el, list) => {
+  const conditionsEl = (m) => {
+    const box = document.createElement('div');
+    box.className = 'vroid-conditions';
+    const title = document.createElement('div');
+    title.className = 'title';
+    title.textContent = 'モデルデータの利用条件';
+    box.appendChild(title);
+    if (!m.conditions) {
+      const p = document.createElement('div');
+      p.textContent = '利用条件を取得できませんでした。';
+      box.appendChild(p);
+      return box;
+    }
+    const table = document.createElement('table');
+    for (const [label, value] of m.conditions) {
+      const tr = document.createElement('tr');
+      const tdLabel = document.createElement('td');
+      tdLabel.textContent = label + ':';
+      const tdValue = document.createElement('td');
+      tdValue.textContent = value;
+      tr.append(tdLabel, tdValue);
+      table.appendChild(tr);
+    }
+    box.appendChild(table);
+    return box;
+  };
+  const useModel = async (m, btn) => {
+    btn.disabled = true;
+    status.textContent = 'ダウンロードしています…';
+    const u = await window.viewerConfig.vroidUse(m.id);
+    status.textContent = u.ok ? '保存しました。再起動します…' : u.error;
+    btn.disabled = false;
+  };
+  // Hearted models: show the conditions of use in a modal before use
+  // (VRoid Hub listing checklist requirement).
+  const confirmUse = (m, btn) => {
+    $('vroid-modal-name').textContent = m.name;
+    const holder = $('vroid-modal-conditions');
+    holder.innerHTML = '';
+    holder.appendChild(conditionsEl(m));
+    const backdrop = $('vroid-modal-backdrop');
+    backdrop.style.display = 'flex';
+    const close = () => { backdrop.style.display = 'none'; };
+    $('vroid-modal-cancel').onclick = close;
+    backdrop.onclick = (e) => { if (e.target === backdrop) close(); };
+    $('vroid-modal-use').onclick = () => { close(); useModel(m, btn); };
+  };
+  const render = (el, list, confirmFirst) => {
     el.innerHTML = '';
     if (!list.length) { el.innerHTML = '<p class="hint">ありません</p>'; return; }
     for (const m of list) {
@@ -215,22 +262,27 @@ async function loadVroidModels() {
       const name = document.createElement('span');
       name.textContent = m.name;
       name.style.flex = '1';
+      const condBtn = document.createElement('button');
+      condBtn.type = 'button';
+      condBtn.textContent = '利用条件';
+      const panel = conditionsEl(m);
+      panel.style.display = 'none';
+      condBtn.addEventListener('click', () => {
+        panel.style.display = panel.style.display === 'none' ? '' : 'none';
+      });
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.textContent = 'このモデルを使う';
-      btn.addEventListener('click', async () => {
-        btn.disabled = true;
-        status.textContent = 'ダウンロードしています…';
-        const u = await window.viewerConfig.vroidUse(m.id);
-        status.textContent = u.ok ? '保存しました。再起動します…' : u.error;
-        btn.disabled = false;
+      btn.addEventListener('click', () => {
+        if (confirmFirst) confirmUse(m, btn);
+        else useModel(m, btn);
       });
-      row.append(name, btn);
-      el.appendChild(row);
+      row.append(name, condBtn, btn);
+      el.append(row, panel);
     }
   };
-  render($('vroid-mine'), r.mine);
-  render($('vroid-hearts'), r.hearts);
+  render($('vroid-mine'), r.mine, false);
+  render($('vroid-hearts'), r.hearts, true);
 }
 $('vroid-login').addEventListener('click', async () => {
   await window.viewerConfig.saveSettings({

@@ -59,6 +59,14 @@
     border-top: 1px solid #454545;
   }
   #save-status { flex: 1; color: #b8e0b8; }
+  .vroid-conditions { margin: 6px 0 10px; padding: 10px 12px; background: #262626; border: 1px solid #454545; border-radius: 8px; font-size: 13px; }
+  .vroid-conditions .title { font-weight: bold; margin-bottom: 6px; }
+  .vroid-conditions table { border-collapse: collapse; }
+  .vroid-conditions td { padding: 1px 14px 1px 0; }
+  #vroid-modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: none; align-items: center; justify-content: center; z-index: 10; }
+  #vroid-modal { background: #2e2e2e; border: 1px solid #454545; border-radius: 12px; padding: 18px 20px; max-width: 420px; width: calc(100% - 40px); max-height: calc(100% - 40px); overflow: auto; }
+  #vroid-modal h3 { margin: 0 0 4px; font-size: 16px; }
+  #vroid-modal .row { margin-top: 14px; justify-content: flex-end; }
 </style>
 </head>
 <body>
@@ -252,6 +260,16 @@
   <button type="button" id="reload">再読み込み</button>
   <button type="button" id="save" class="primary">保存</button>
 </footer>
+<div id="vroid-modal-backdrop">
+  <div id="vroid-modal" role="dialog" aria-modal="true">
+    <h3 id="vroid-modal-name"></h3>
+    <div id="vroid-modal-conditions"></div>
+    <div class="row">
+      <button type="button" id="vroid-modal-cancel">キャンセル</button>
+      <button type="button" id="vroid-modal-use" class="primary">利用する</button>
+    </div>
+  </div>
+</div>
 <script src="./settings.js"></script>
 </body>
 </html>

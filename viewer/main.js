@@ -625,6 +625,47 @@ ipcMain.handle('vroid:login', async () => {
   return { ok: true };
 });
 ipcMain.handle('vroid:logout', async () => { saveVroidToken(null); return { ok: true }; });
+// Model data conditions of use, labelled per the official VRoid Hub
+// display guidelines (developer.vroid.com/guidelines/conditions_of_use.html).
+// VRM 1.0 reads latest_character_model_version.vrm_meta, VRM 0.0 reads
+// license. Returns null when the API gave neither, so the UI shows nothing
+// rather than guessing.
+function vroidConditions(cm) {
+  const meta = cm.latest_character_model_version?.vrm_meta;
+  const metaKeys = ['avatarPermission', 'allowExcessivelyViolentUsage', 'allowExcessivelySexualUsage', 'allowPoliticalOrReligiousUsage', 'allowAntisocialOrHateUsage', 'commercialUsage', 'allowRedistribution', 'modification', 'creditNotation'];
+  if (meta && metaKeys.some((k) => k in meta)) {
+    const bool = (v) => (v === true ? 'OK' : v === false ? 'NG' : '未設定');
+    const commercial = meta.commercialUsage;
+    return [
+      ['アバター利用', meta.avatarPermission === 'everyone' ? 'OK' : (meta.avatarPermission === 'onlyAuthor' || meta.avatarPermission === 'onlySeparatelyLicensedPerson') ? 'NG' : '未設定'],
+      ['暴力表現での利用', bool(meta.allowExcessivelyViolentUsage)],
+      ['性的表現での利用', bool(meta.allowExcessivelySexualUsage)],
+      ['宗教・政治目的での利用', bool(meta.allowPoliticalOrReligiousUsage)],
+      ['反社会的・憎悪表現での利用', bool(meta.allowAntisocialOrHateUsage)],
+      ['法人利用', commercial === 'corporation' ? 'OK' : (commercial === 'personalProfit' || commercial === 'personalNonProfit') ? 'NG' : '未設定'],
+      ['個人の商用利用', (commercial === 'corporation' || commercial === 'personalProfit') ? 'OK' : commercial === 'personalNonProfit' ? 'NG' : '未設定'],
+      ['再配布', bool(meta.allowRedistribution)],
+      ['改変', (meta.modification === 'allowModification' || meta.modification === 'allowModificationRedistribution') ? 'OK' : meta.modification === 'prohibited' ? 'NG' : '未設定'],
+      ['改変物の再配布', meta.modification === 'allowModificationRedistribution' ? 'OK' : (meta.modification === 'allowModification' || meta.modification === 'prohibited') ? 'NG' : '未設定'],
+      ['クレジット表記', meta.creditNotation === 'required' ? '必要' : meta.creditNotation === 'unnecessary' ? '不要' : '未設定'],
+    ];
+  }
+  const lic = cm.license;
+  if (lic) {
+    const allow = (v) => (v === 'allow' ? 'OK' : v === 'disallow' ? 'NG' : '未設定');
+    return [
+      ['アバター利用', lic.characterization_allowed_user === 'everyone' ? 'OK' : lic.characterization_allowed_user === 'author' ? 'NG' : '未設定'],
+      ['暴力表現での利用', allow(lic.violent_expression)],
+      ['性的表現での利用', allow(lic.sexual_expression)],
+      ['法人利用', allow(lic.corporate_commercial_use)],
+      ['個人の商用利用', lic.personal_commercial_use === 'profit' ? 'OK' : lic.personal_commercial_use === 'nonprofit' ? '非営利のみ' : lic.personal_commercial_use === 'disallow' ? 'NG' : '未設定'],
+      ['再配布', allow(lic.redistribution)],
+      ['改変', allow(lic.modification)],
+      ['クレジット表記', lic.credit === 'necessary' ? '必要' : lic.credit === 'unnecessary' ? '不要' : '未設定'],
+    ];
+  }
+  return null;
+}
 ipcMain.handle('vroid:models', async () => {
   try {
     const [mine, hearts] = await Promise.all([
@@ -635,7 +676,7 @@ ipcMain.handle('vroid:models', async () => {
       const list = json?.data || [];
       return list.map((m) => {
         const cm = m.character_model || m;
-        return { id: cm.id, name: cm.name || '(名前なし)', thumb: cm.portrait_image?.sq170?.url || cm.portrait_image?.w300?.url || cm.portrait_image?.url || cm.full_body_image?.w300?.url || cm.full_body_image?.url || null };
+        return { id: cm.id, name: cm.name || '(名前なし)', thumb: cm.portrait_image?.sq170?.url || cm.portrait_image?.w300?.url || cm.portrait_image?.url || cm.full_body_image?.w300?.url || cm.full_body_image?.url || null, conditions: vroidConditions(cm) };
       }).filter((m) => m.id);
     };
     return { ok: true, mine: pick(mine), hearts: pick(hearts) };
