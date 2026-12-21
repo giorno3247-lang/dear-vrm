@@ -864,3 +864,13 @@ Bundled default model by VRoid Project
 The bundled default model character.vrm (Sendagaya Shibu) is
 provided under CC0 1.0 Universal (public domain dedication).
 https://creativecommons.org/publicdomain/zero/1.0/
+
+==============================================================================
+Sample voices (resources/voice/ref.wav, fureai / timer samples)
+==============================================================================
+
+The bundled sample reference voice and the fureai / timer sample
+voices were prepared by the author for Dear VRM. The fureai and
+timer samples were synthesized with Irodori TTS using the bundled
+sample reference voice. Use of these sample voices follows the
+Dear VRM terms of use in the README.

@@ -72,6 +72,23 @@ try { fs.mkdirSync(timerDir, { recursive: true }); } catch {}
 // Fureai reaction voices are user-supplied too (fureai-0.wav .. fureai-3.wav).
 const fureaiDir = app.isPackaged ? path.join(process.resourcesPath, 'fureai') : path.join(repoRoot, 'fureai');
 try { fs.mkdirSync(fureaiDir, { recursive: true }); } catch {}
+// Bundled sample voices (fureai/timer) are seeded into the user folders
+// only when the file is missing, so user-supplied files are never
+// overwritten by updates. The sample reference voice for Irodori ships
+// as resources/voice/ref.wav (default voice name "ref").
+const sampleVoicesDir = app.isPackaged
+  ? path.join(process.resourcesPath, 'sample-voices')
+  : path.join(__dirname, 'assets');
+for (const [kind, dstDir] of [['fureai', fureaiDir], ['timer', timerDir]]) {
+  try {
+    for (const f of fs.readdirSync(path.join(sampleVoicesDir, kind))) {
+      if (!f.endsWith('.wav')) continue;
+      try {
+        fs.copyFileSync(path.join(sampleVoicesDir, kind, f), path.join(dstDir, f), fs.constants.COPYFILE_EXCL);
+      } catch {}
+    }
+  } catch {}
+}
 
 // Renamed from local-vrm-agent to Dear VRM: carry over settings/cache and
 // user-supplied motions/timer files from the old locations on first run.
