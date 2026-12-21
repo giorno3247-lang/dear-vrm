@@ -530,7 +530,9 @@ renderer.setAnimationLoop(() => {
     const neck = currentVrm?.humanoid?.getNormalizedBoneNode('neck');
     if (head && pointerInWindow) {
       const isVrm0 = currentVrm.meta?.metaVersion === '0';
-      const yaw = pointerNdc.x * 0.45, pitch = (isVrm0 ? 1 : -1) * pointerNdc.y * 0.3;
+      // Standing: a bit more head turn. Perched keeps the narrower range.
+      const yawGain = perchMode ? 0.45 : 0.6, pitchGain = perchMode ? 0.3 : 0.4;
+      const yaw = pointerNdc.x * yawGain, pitch = (isVrm0 ? 1 : -1) * pointerNdc.y * pitchGain;
       head.rotation.y += (yaw - (head.userData.gazeYaw || 0)) * 0.15;
       head.rotation.x += (pitch - (head.userData.gazePitch || 0)) * 0.15;
       head.userData.gazeYaw = (head.userData.gazeYaw || 0) + (yaw - (head.userData.gazeYaw || 0)) * 0.15;
