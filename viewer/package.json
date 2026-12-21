@@ -53,6 +53,10 @@
       {
         "from": "build/whisper",
         "to": "whisper"
+      },
+      {
+        "from": "THIRD-PARTY-NOTICES.txt",
+        "to": "../THIRD-PARTY-NOTICES.txt"
       }
     ],
     "asarUnpack": [
