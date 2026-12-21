@@ -145,12 +145,43 @@ for (const [suffix, side] of [['L', 'left'], ['R', 'right']]) {
 
 const rigMap = { ...mixamoVRMRigMap, ...vrmBoneRigMap, ...normalizedBoneRigMap };
 
+// Blender's "All Actions" FBX export packs every action into one file as
+// separate clips named '<armature>|<action>'. Pick the clip whose action
+// name matches the motion file name (Idle01.fbx -> 'Idle01' or 'Idle1'),
+// so one exported file can serve as a specific motion slot. Falls back to
+// the Mixamo clip, then to the first clip.
+function normalizeClipName(name) {
+  return name.toLowerCase().replace(/[\s_-]+/g, '')
+    .replace(/(\d+)$/, (m) => String(parseInt(m, 10)));
+}
+function pickClip(animations, url) {
+  let base = '';
+  try {
+    base = decodeURIComponent(new URL(url).pathname).split('/').pop() || '';
+  } catch {
+    base = String(url).split(/[\\/]/).pop() || '';
+  }
+  base = base.replace(/\.[^.]*$/, '');
+  const wanted = normalizeClipName(base);
+  const byName = wanted && animations.find((c) => {
+    const action = c.name.split('|').pop();
+    return normalizeClipName(action) === wanted;
+  });
+  return byName
+    || THREE.AnimationClip.findByName(animations, 'mixamo.com')
+    || animations[0];
+}
+
 export async function loadMixamoAnimation(url, vrm) {
   const loader = new FBXLoader();
   const asset = await loader.loadAsync(url);
-  const clip = THREE.AnimationClip.findByName(asset.animations, 'mixamo.com')
-    || asset.animations[0];
+  const clip = pickClip(asset.animations, url);
   if (!clip) throw new Error('FBXにアニメーションが見つからない');
+  if (asset.animations.length > 1) {
+    window.viewerConfig?.logError?.('motion clips url=' + url
+      + ' selected=' + clip.name
+      + ' available=' + asset.animations.map((c) => c.name).join(','));
+  }
 
   const tracks = [];
   const restRotationInverse = new THREE.Quaternion();
@@ -197,5 +228,5 @@ export async function loadMixamoAnimation(url, vrm) {
     }
   }
   if (!tracks.length) throw new Error('リターゲットできるトラックがない');
-  return new THREE.AnimationClip('mixamo', clip.duration, tracks);
+  return new THREE.AnimationClip(clip.name || 'mixamo', clip.duration, tracks);
 }
