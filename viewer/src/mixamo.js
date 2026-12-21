@@ -308,6 +308,90 @@ export async function loadMixamoAnimation(url, vrm) {
     return world;
   }
 
+  // J_Bip rigs hang the hips under Armature > Root > Global > Position.
+  // Rotating the whole body about a 3D-cursor pivot (hanging sway) lands
+  // in the Root bone, which has no VRM counterpart and would be dropped,
+  // leaving only the limb motion. Fold animated ancestors into the hips
+  // track: q' = A_rest^-1 * A_anim * q_hips, so the retarget formula
+  // below yields the true world rotation, and the hips position becomes
+  // its world position. Static ancestors (idle, greeting) are left
+  // untouched. Ancestor scale is ignored: FBXLoader already converts
+  // node positions to metres (the Armature node's scale is 100).
+  let ancestorComposed = false;
+  const jbipHipsNode = asset.getObjectByName('J_Bip_C_Hips');
+  if (jbipHipsNode) {
+    const ancestors = [];
+    for (let n = jbipHipsNode.parent; n && n.parent; n = n.parent) ancestors.unshift(n);
+    const ancestorTracks = ancestors.map((n) => ({
+      node: n,
+      quat: clipTracks.find((t) => t.name === n.name + '.quaternion'),
+      pos: clipTracks.find((t) => t.name === n.name + '.position'),
+    }));
+    const varies = ancestorTracks.some(({ quat, pos }) => {
+      if (quat) {
+        const q0 = new THREE.Quaternion().fromArray(quat.values, 0);
+        const q = new THREE.Quaternion();
+        for (let i = 0; i < quat.times.length; i++) {
+          q.fromArray(quat.values, i * 4);
+          if (2 * Math.acos(Math.min(1, Math.abs(q0.dot(q)))) > 0.002) return true;
+        }
+      }
+      if (pos) {
+        for (let a = 0; a < 3; a++) {
+          let min = Infinity, max = -Infinity;
+          for (let i = 0; i < pos.times.length; i++) {
+            const v = pos.values[i * 3 + a];
+            if (v < min) min = v;
+            if (v > max) max = v;
+          }
+          if (max - min > 0.001) return true;
+        }
+      }
+      return false;
+    });
+    if (varies) {
+      const restWorldQ = tPoseRestWorldQuaternion(jbipHipsNode.parent);
+      const qTmp = new THREE.Quaternion(), pTmp = new THREE.Vector3();
+      // Ancestor world transform at time t, as {q, p}.
+      const ancestorAt = (t) => {
+        const q = new THREE.Quaternion(), p = new THREE.Vector3();
+        for (const { node, quat, pos } of ancestorTracks) {
+          if (quat) sampleTrack(quat, t, qTmp, true); else qTmp.copy(node.quaternion);
+          if (pos) sampleTrack(pos, t, pTmp, false); else pTmp.copy(node.position);
+          p.add(pTmp.clone().applyQuaternion(q));
+          q.multiply(qTmp);
+        }
+        return { q, p };
+      };
+      clipTracks = clipTracks.map((track) => {
+        if (track.name === 'J_Bip_C_Hips.quaternion') {
+          const values = Array.from(track.values);
+          const qHips = new THREE.Quaternion();
+          for (let i = 0; i < track.times.length; i++) {
+            const { q } = ancestorAt(track.times[i]);
+            qHips.fromArray(values, i * 4);
+            restWorldQ.clone().invert().multiply(q).multiply(qHips)
+              .toArray(values, i * 4);
+          }
+          ancestorComposed = true;
+          return new THREE.QuaternionKeyframeTrack(track.name, track.times, values);
+        }
+        if (track.name === 'J_Bip_C_Hips.position') {
+          const values = Array.from(track.values);
+          const pHips = new THREE.Vector3();
+          for (let i = 0; i < track.times.length; i++) {
+            const { q, p } = ancestorAt(track.times[i]);
+            pHips.fromArray(values, i * 3).applyQuaternion(q).add(p)
+              .toArray(values, i * 3);
+          }
+          ancestorComposed = true;
+          return new THREE.VectorKeyframeTrack(track.name, track.times, values);
+        }
+        return track;
+      });
+    }
+  }
+
   const tracks = [];
   const restRotationInverse = new THREE.Quaternion();
   const parentRestWorldRotation = new THREE.Quaternion();
@@ -355,7 +439,7 @@ export async function loadMixamoAnimation(url, vrm) {
       // Mixamo units are centimetres, Blender's are metres; VRM is metres.
       // Composed hips values are already in VRM-frame metres.
       const maxAbs = Math.max(...Array.from(track.values, Math.abs));
-      const scale = hipsComposed ? 1 : (maxAbs > 10 ? 0.01 : 1);
+      const scale = (hipsComposed || ancestorComposed) ? 1 : (maxAbs > 10 ? 0.01 : 1);
       const isVrm0 = vrm.meta?.metaVersion === '0';
       const values = Array.from(track.values, (v, i) =>
         (isVrm0 && i % 3 !== 1 ? -v : v) * scale);
