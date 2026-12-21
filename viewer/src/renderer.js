@@ -531,7 +531,7 @@ renderer.setAnimationLoop(() => {
     if (head && pointerInWindow) {
       const isVrm0 = currentVrm.meta?.metaVersion === '0';
       // Standing: a bit more head turn. Perched keeps the narrower range.
-      const yawGain = perchMode ? 0.45 : 0.85, pitchGain = perchMode ? 0.3 : 0.6;
+      const yawGain = perchMode ? 0.45 : 1.22, pitchGain = perchMode ? 0.3 : 0.79;
       const yaw = pointerNdc.x * yawGain, pitch = (isVrm0 ? 1 : -1) * pointerNdc.y * pitchGain;
       head.rotation.y += (yaw - (head.userData.gazeYaw || 0)) * 0.15;
       head.rotation.x += (pitch - (head.userData.gazePitch || 0)) * 0.15;
