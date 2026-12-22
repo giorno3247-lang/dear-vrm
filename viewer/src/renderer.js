@@ -43,11 +43,11 @@ const scene = new THREE.Scene();
 scene.background = null;
 const camera = new THREE.PerspectiveCamera(30, window.innerWidth / window.innerHeight, 0.1, 20);
 // Default framing: the position the user dialled in by dragging/zooming
-// and saved on 2026-12-19, baked in as the fixed initial framing.
+// and saved on 2026-12-22, baked in as the fixed initial framing.
 // Camera moves are no longer auto-saved; tray reset returns here.
 const DEFAULT_CAMERA = {
-  position: { x: -0.030363504648805384, y: 2.462547593301192, z: 3.719628333772309 },
-  target: { x: -0.03036350464881052, y: 1.0724983633692833, z: -0.0725034068672094 },
+  position: { x: 0.01773398073961025, y: 0.6387959299698687, z: 3.5097466856895787 },
+  target: { x: 0.04615661697615202, y: 1.0747475181767723, z: -0.10906134591618864 },
 };
 camera.position.set(
   DEFAULT_CAMERA.position.x, DEFAULT_CAMERA.position.y, DEFAULT_CAMERA.position.z,
