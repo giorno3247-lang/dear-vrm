@@ -186,11 +186,10 @@
   <p class="hint" id="whisper-status"></p>
   <div class="check-row"><label><input type="checkbox" id="ptt-enabled"> キーを押している間だけ録音する</label></div>
   <label for="ptt-key">キー</label>
-  <select id="ptt-key">
-    <option value="ctrlRight">右Ctrl</option>
-    <option value="altRight">右Alt</option>
-    <option value="shiftRight">右Shift</option>
-  </select>
+  <div class="row">
+    <button type="button" id="ptt-key" style="flex:1">右Ctrl</button>
+  </div>
+  <p class="hint" id="ptt-key-hint">ボタンを押して、設定したいキーを入力してください。組み合わせもできます。</p>
 </section>
 
 <section>
@@ -297,6 +296,7 @@
     </div>
   </div>
 </div>
+<script src="./ptt-keys.js"></script>
 <script src="./settings.js"></script>
 </body>
 </html>

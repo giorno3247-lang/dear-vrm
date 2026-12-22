@@ -6,6 +6,7 @@ const fs = require('fs');
 const os = require('os');
 const { spawn, execFile } = require('child_process');
 const { pathToFileURL } = require('url');
+const PttKeys = require('./ptt-keys.js');
 const fileUrl = (f) => { try { return pathToFileURL(f).href; } catch { return 'file:///' + String(f).replace(/\\/g, '/'); } };
 
 // Soft custom dialog instead of the native message box (its look felt
@@ -254,6 +255,10 @@ const DEFAULT_SETTINGS = {
   ttsSeed: 3,
   whisperModel: 'base',
   pttEnabled: false,
+  // KeyboardEvent.code list, e.g. ['ControlRight'] or ['AltLeft', 'KeyV'].
+  pttKeys: ['ControlRight'],
+  // Legacy single-key setting (ctrlRight / altRight / shiftRight), kept
+  // in sync when pttKeys is one of those so older builds still work.
   pttKey: 'ctrlRight',
   // 'auto' (EXE/VRAM detection) | 'on' (forced) | 'off' (forced)
   gameMode: 'auto',
@@ -283,6 +288,9 @@ function loadSettings() {
     const raw = JSON.parse(fs.readFileSync(SETTINGS_PATH, 'utf8'));
     settings = { ...DEFAULT_SETTINGS, ...raw };
     if (!Array.isArray(settings.games)) settings.games = [];
+    // Migrate the legacy single right-modifier setting to the key list.
+    settings.pttKeys = PttKeys.normalizePttKeys(
+      Array.isArray(raw.pttKeys) ? raw.pttKeys : null, raw.pttKey);
     // Existing users updating: do not show the first-run welcome.
     if (!('welcomeShown' in raw)) { settings.welcomeShown = true; saveSettings(); }
   } catch {
@@ -302,8 +310,18 @@ function publicSettings() {
 }
 function applySettings(patch) {
   const pttChanged = (patch.pttEnabled !== undefined && patch.pttEnabled !== settings.pttEnabled)
-    || (patch.pttKey !== undefined && patch.pttKey !== settings.pttKey);
+    || (patch.pttKeys !== undefined
+      && JSON.stringify(PttKeys.normalizePttKeys(patch.pttKeys))
+        !== JSON.stringify(PttKeys.normalizePttKeys(settings.pttKeys, settings.pttKey)));
   settings = { ...settings, ...patch };
+  if (patch.pttKeys !== undefined) {
+    settings.pttKeys = PttKeys.normalizePttKeys(patch.pttKeys);
+    // Keep the legacy field in sync for a single right modifier.
+    const legacy = Object.entries(PttKeys.LEGACY_PTT_KEYS)
+      .find(([, codes]) => codes.length === settings.pttKeys.length
+        && codes[0] === settings.pttKeys[0]);
+    if (legacy) settings.pttKey = legacy[0];
+  }
   saveSettings();
   if (win) {
     if (patch.windowSize) {
@@ -442,7 +460,10 @@ ipcMain.handle('settings:save', (_event, patch) => {
   if (Number.isFinite(patch?.ttsSeed)) clean.ttsSeed = Math.round(patch.ttsSeed);
   if (['tiny', 'base', 'small', 'medium', 'large'].includes(patch?.whisperModel)) clean.whisperModel = patch.whisperModel;
   if (typeof patch?.pttEnabled === 'boolean') clean.pttEnabled = patch.pttEnabled;
-  if (['ctrlRight', 'altRight', 'shiftRight'].includes(patch?.pttKey)) clean.pttKey = patch.pttKey;
+  if (Array.isArray(patch?.pttKeys)) clean.pttKeys = PttKeys.normalizePttKeys(patch.pttKeys);
+  else if (PttKeys.LEGACY_PTT_KEYS[patch?.pttKey]) {
+    clean.pttKeys = [...PttKeys.LEGACY_PTT_KEYS[patch.pttKey]];
+  }
   if (['auto', 'on', 'off'].includes(patch?.gameMode)) clean.gameMode = patch.gameMode;
   if (['top', 'bottom'].includes(patch?.bubblePosition)) clean.bubblePosition = patch.bubblePosition;
   if (['top', 'bottom'].includes(patch?.chatPosition)) clean.chatPosition = patch.chatPosition;
@@ -1193,28 +1214,52 @@ ipcMain.handle('stt:transcribe', async (_event, base64) => {
 });
 
 
-// Push-to-talk: global key hook (uiohook-napi) watches only the configured
-// key; keydown starts recording in the renderer, keyup stops and sends.
+// Push-to-talk: global key hook (uiohook-napi) watches the configured
+// key or key combination; once every key in the combination is down,
+// recording starts in the renderer, and releasing any of them stops
+// and sends. While the settings window is capturing a new key, the
+// hook is suspended so the keys being set do not start a recording.
 let pttHook = null;
 let pttHeld = false;
+let pttPressed = new Set();
+let pttCaptureSuspended = false;
+function pttSend(down) {
+  if (pttHeld === down) return;
+  pttHeld = down;
+  if (win && !win.isDestroyed()) win.webContents.send('ptt:key', down);
+}
+ipcMain.on('ptt:capture', (event, active) => {
+  pttCaptureSuspended = !!active;
+  if (pttCaptureSuspended) {
+    pttPressed.clear();
+    pttSend(false);
+    // If the settings window closes mid-capture, do not stay suspended.
+    event.sender.once('destroyed', () => { pttCaptureSuspended = false; });
+  }
+});
 function setupPtt() {
   if (pttHook) { try { pttHook.stop(); } catch {} pttHook = null; }
-  pttHeld = false;
+  pttPressed.clear();
+  pttSend(false);
   if (!settings.pttEnabled) return;
   try {
     const { uIOhook, UiohookKey } = require('uiohook-napi');
-    const keycode = { ctrlRight: UiohookKey.CtrlRight, altRight: UiohookKey.AltRight, shiftRight: UiohookKey.ShiftRight }[settings.pttKey];
+    const keycodes = PttKeys.normalizePttKeys(settings.pttKeys, settings.pttKey)
+      .map((code) => UiohookKey[PttKeys.CODE_TO_UIOHOOK[code]])
+      .filter((keycode) => Number.isFinite(keycode));
+    if (!keycodes.length) return;
+    const wanted = new Set(keycodes);
     uIOhook.removeAllListeners('keydown');
     uIOhook.removeAllListeners('keyup');
     uIOhook.on('keydown', (e) => {
-      if (e.keycode !== keycode || pttHeld) return;
-      pttHeld = true;
-      if (win) win.webContents.send('ptt:key', true);
+      if (pttCaptureSuspended || !wanted.has(e.keycode)) return;
+      pttPressed.add(e.keycode);
+      if (pttPressed.size >= wanted.size) pttSend(true);
     });
     uIOhook.on('keyup', (e) => {
-      if (e.keycode !== keycode || !pttHeld) return;
-      pttHeld = false;
-      if (win) win.webContents.send('ptt:key', false);
+      if (!wanted.has(e.keycode)) return;
+      pttPressed.delete(e.keycode);
+      if (pttPressed.size < wanted.size) pttSend(false);
     });
     uIOhook.start();
     pttHook = uIOhook;

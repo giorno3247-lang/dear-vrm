@@ -2,6 +2,15 @@
 const $ = (id) => document.getElementById(id);
 let games = [];
 let defaultSystemPrompt = '';
+let pttKeys = ['ControlRight'];
+let pttCapturing = false;
+let pttCaptureDown = new Set();
+let pttCapturePeak = [];
+let pttCaptureCancelled = false;
+
+function renderPttKey() {
+  $('ptt-key').textContent = window.PttKeys.labelForKeys(pttKeys);
+}
 
 function renderGames() {
   const list = $('game-list');
@@ -69,7 +78,8 @@ async function load() {
   $('tts-seed').value = s.ttsSeed ?? 3;
   $('whisper-model').value = s.whisperModel || 'base';
   $('ptt-enabled').checked = !!s.pttEnabled;
-  $('ptt-key').value = s.pttKey || 'ctrlRight';
+  pttKeys = window.PttKeys.normalizePttKeys(s.pttKeys, s.pttKey);
+  renderPttKey();
   refreshWhisperStatus();
   $('model').value = s.model || '';
   $('temperature').value = s.temperature;
@@ -181,7 +191,7 @@ $('save').addEventListener('click', async () => {
     ttsSeed: Number($('tts-seed').value),
     whisperModel: $('whisper-model').value,
     pttEnabled: $('ptt-enabled').checked,
-    pttKey: $('ptt-key').value,
+    pttKeys,
     model: $('model').value,
     temperature: Number($('temperature').value),
     numCtx: Number($('num-ctx').value),
@@ -205,6 +215,71 @@ $('save').addEventListener('click', async () => {
   $('save-status').textContent = '保存しました！';
   setTimeout(() => { $('save-status').textContent = ''; }, 3000);
 });
+
+// Push-to-talk key capture: click the button, then press the key (or key
+// combination). The combination held at its fullest is taken once every
+// key is released, so modifiers can be pressed first and the main key
+// added after. Esc cancels. While capturing, the main process suspends
+// the global hook so the keys being set do not start a recording.
+function endPttCapture(commit) {
+  if (!pttCapturing) return;
+  pttCapturing = false;
+  pttCaptureDown = new Set();
+  window.viewerConfig.pttCapture?.(false);
+  if (commit && pttCapturePeak.length) {
+    pttKeys = [...pttCapturePeak];
+    $('ptt-key-hint').textContent = '「保存」を押すと反映されます。';
+  } else {
+    $('ptt-key-hint').textContent = 'ボタンを押して、設定したいキーを入力してください。組み合わせもできます。';
+  }
+  pttCapturePeak = [];
+  pttCaptureCancelled = false;
+  renderPttKey();
+}
+$('ptt-key').addEventListener('click', () => {
+  if (pttCapturing) return;
+  pttCapturing = true;
+  pttCaptureDown = new Set();
+  pttCapturePeak = [];
+  pttCaptureCancelled = false;
+  window.viewerConfig.pttCapture?.(true);
+  $('ptt-key').textContent = 'キーを入力してください';
+  $('ptt-key-hint').textContent = '設定したいキーを押して、離してください。組み合わせもできます。Escでキャンセルします。';
+  $('ptt-key').focus();
+});
+window.addEventListener('keydown', (e) => {
+  if (!pttCapturing) return;
+  e.preventDefault();
+  e.stopPropagation();
+  if (e.repeat) return;
+  if (e.code === 'Escape' && !pttCapturePeak.length) {
+    pttCaptureCancelled = true;
+    pttCaptureDown.add(e.code);
+    $('ptt-key').textContent = 'キャンセルしました';
+    return;
+  }
+  if (!Object.prototype.hasOwnProperty.call(window.PttKeys.CODE_TO_UIOHOOK, e.code)) {
+    $('ptt-key-hint').textContent = 'そのキーは設定できません。別のキーを入力してください。Escでキャンセルします。';
+    return;
+  }
+  if (pttCaptureDown.size >= window.PttKeys.MAX_KEYS && !pttCaptureDown.has(e.code)) return;
+  pttCaptureDown.add(e.code);
+  if (pttCaptureDown.size > pttCapturePeak.length) {
+    pttCapturePeak = [...pttCaptureDown];
+  }
+  $('ptt-key').textContent = window.PttKeys.labelForKeys(pttCapturePeak);
+}, true);
+window.addEventListener('keyup', (e) => {
+  if (!pttCapturing) return;
+  e.preventDefault();
+  e.stopPropagation();
+  if (!pttCaptureDown.has(e.code)) return; // unsupported key: keep waiting
+  pttCaptureDown.delete(e.code);
+  if (pttCaptureDown.size === 0) {
+    endPttCapture(!pttCaptureCancelled && pttCapturePeak.length > 0);
+  }
+}, true);
+window.addEventListener('blur', () => endPttCapture(false));
 
 load();
 
