@@ -1302,6 +1302,21 @@ function perchEdgeVisible(windows, w, left, right) {
   if (curL !== null) coveredLen += curR - curL;
   return (x2 - x1) - coveredLen >= (x2 - x1) * 0.5;
 }
+// Is the window she is sitting on still a seat? It must still be in
+// the list (minimized / hidden / cloaked / closed windows drop out of
+// perch.ps1 output), still overlap her horizontally, still have its
+// top edge at the height she sat on (not moved away), and that edge
+// must still be visible where she sits (not covered by a window that
+// came in front of it). Any of these failing for a few polls in a row
+// drops her back to standing.
+function perchTargetStillValid(windows, target, left, right, scale, seatTopDip) {
+  if (!target) return false;
+  const overlap = Math.min(right, target.right) - Math.max(left, target.left);
+  if (overlap <= (right - left) * 0.3) return false;
+  if (seatTopDip !== null && seatTopDip !== undefined
+      && Math.abs(target.top / scale - seatTopDip) > 100) return false;
+  return perchEdgeVisible(windows, target, left, right);
+}
 ipcMain.on('window:drag-end', () => {
   if (!win) return;
   // Dropped with her centre near a screen edge: hide off-screen and
@@ -1363,6 +1378,7 @@ ipcMain.on('window:drag-end', () => {
       perchTargetHwnd = best.w.hwnd ?? null;
       perchTargetTitle = best.w.title;
       perchMissCount = 0;
+      perchAutoSuppress = null;
       const hasSit = fs.existsSync(sittingMotionPath);
       const hasLie = fs.existsSync(lyingMotionPath);
       perchFlip = !perchFlip;
@@ -1469,6 +1485,12 @@ let perchModeMain = null;
 let perchTargetHwnd = null;
 let perchTargetTitle = null;
 let perchMissCount = 0;
+// After she is dropped to standing because her seat went away, do not
+// let the poller immediately re-seat her on whatever edge happens to
+// qualify at the same spot (e.g. the window that covered her seat).
+// Cleared when she moves or a different edge shows up; an explicit
+// drag-and-drop snap is never suppressed.
+let perchAutoSuppress = null; // { x, y, hwnd, top }
 
 // ---- Peeking: dropped at a screen edge she hides off-screen; the
 // cursor coming near that edge brings her face out (Peeking motion),
@@ -1553,10 +1575,10 @@ function startPerchPoller() {
         const bottom = (b.y + b.height) * scale;
         const left = b.x * scale, right = (b.x + b.width) * scale;
         let found = null;
-        let targetSeen = false;
+        let targetWin = null;
         const windows = parsePerchWindows(stdout);
         for (const w of windows) {
-          if (perchTargetHwnd !== null && w.hwnd === perchTargetHwnd) targetSeen = true;
+          if (perchTargetHwnd !== null && w.hwnd === perchTargetHwnd) targetWin = w;
           if (/Dear VRM/i.test(w.title || '')) continue;
           if (w.right - w.left < 200 || w.bottom - w.top < 100) continue;
           const overlap = Math.min(right, w.right) - Math.max(left, w.left);
@@ -1568,24 +1590,32 @@ function startPerchPoller() {
               && perchEdgeVisible(windows, w, left, right)) found = w;
         }
         // Sitting window minimized/closed/hidden: it drops out of the
-        // list (perch.ps1 skips iconic/invisible windows). Require a
-        // few consecutive misses so a transient hiccup does not drop
-        // her. Taskbar perch has no target and is exempt.
+        // list (perch.ps1 skips iconic/invisible/cloaked windows).
+        // Covered by a window brought in front, or moved away: it is
+        // still listed, but its top edge is no longer a visible seat
+        // under her. Either way, require a few consecutive misses so
+        // a transient hiccup (or a window passing in front) does not
+        // drop her. Taskbar perch has no target and is exempt.
         if (perchState === 'perch' && perchTargetHwnd !== null) {
-          if (targetSeen) perchMissCount = 0;
+          if (perchTargetStillValid(windows, targetWin, left, right, scale, perchTopDip)) perchMissCount = 0;
           else if (++perchMissCount >= 3) {
-            debugLog('perch target gone "' + perchTargetTitle + '", standing up');
+            debugLog('perch target gone/hidden "' + perchTargetTitle + '", standing up');
             perchState = null;
             perchTargetHwnd = null;
             perchTargetTitle = null;
             perchMissCount = 0;
             perchTopDip = null;
             perchModeMain = null;
+            perchAutoSuppress = { x: b.x, y: b.y, hwnd: found?.hwnd ?? null, top: found?.top ?? null };
             win.webContents.send('perch:state', null);
             return;
           }
         }
         if (peek) return; // peeking owns the window position
+        if (perchAutoSuppress) {
+          if (b.x !== perchAutoSuppress.x || b.y !== perchAutoSuppress.y) perchAutoSuppress = null;
+          else if (found && found.hwnd === perchAutoSuppress.hwnd && found.top === perchAutoSuppress.top) found = null;
+        }
         const next = perchState === 'perch' ? 'perch' : found ? 'perch' : null;
         if (next === perchState) return;
         perchState = next;
@@ -1777,6 +1807,9 @@ function rebuildTrayMenu() {
         const x = workArea.x + workArea.width - width - 16;
         const y = workArea.y + workArea.height - height - 16;
         exitPeek();
+        perchState = null;
+        perchTargetHwnd = null; perchTargetTitle = null; perchMissCount = 0;
+        perchTopDip = null; perchModeMain = null; perchAutoSuppress = null;
         settings.windowPos = { x, y }; saveSettings();
         win.setBounds({ x, y, width, height });
         win.webContents.send('perch:state', null);
