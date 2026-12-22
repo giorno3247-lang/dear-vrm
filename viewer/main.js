@@ -1439,21 +1439,23 @@ function peekHiddenX() {
 }
 function peekShownX() {
   const { width } = winSize();
-  // Model sits near the window centre: bring the centre ~110px inside
-  // the edge so her face (leaning out in the motion) is visible.
+  // Model sits near the window centre: bring the centre only ~40px
+  // inside the edge so just her face and shoulder tip (leaning out in
+  // the motion) show, with the body still off-screen.
   return peek.side === 'left'
-    ? peek.disp.x - width / 2 + 110
-    : peek.disp.x + peek.disp.width - width / 2 - 110;
+    ? peek.disp.x - width / 2 + 40
+    : peek.disp.x + peek.disp.width - width / 2 - 40;
 }
 function slideWindowTo(x, y) {
   if (!win || win.isDestroyed()) return;
   clearInterval(peekAnim);
   const b = win.getBounds();
-  const sx = b.x, sy = b.y, t0 = Date.now(), dur = 280;
+  const sx = b.x, sy = b.y, t0 = Date.now(), dur = 750;
   peekAnim = setInterval(() => {
     if (!win || win.isDestroyed()) { clearInterval(peekAnim); return; }
     const t = Math.min(1, (Date.now() - t0) / dur);
-    const e = 1 - Math.pow(1 - t, 3);
+    // Ease in-out so she slides out and back gently, not darting.
+    const e = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
     const { width, height } = winSize();
     win.setBounds({ x: Math.round(sx + (x - sx) * e), y: Math.round(sy + (y - sy) * e), width, height });
     if (t >= 1) clearInterval(peekAnim);
