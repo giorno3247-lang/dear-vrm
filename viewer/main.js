@@ -765,8 +765,17 @@ ipcMain.on('avatar:quick-menu', async () => {
       ],
     },
     {
-      label: 'カメラ調整モード', type: 'checkbox', checked: !!settings.cameraAdjust,
-      click: (item) => { applySettings({ cameraAdjust: item.checked }); if (!item.checked && win) win.webContents.send('camera:save'); },
+      label: 'カメラ',
+      submenu: [
+        {
+          label: 'カメラ調整モード', type: 'checkbox', checked: !!settings.cameraAdjust,
+          click: (item) => { applySettings({ cameraAdjust: item.checked }); if (!item.checked && win) win.webContents.send('camera:save'); },
+        },
+        {
+          label: 'カメラ位置リセット',
+          click: () => { if (win) win.webContents.send('camera:reset'); },
+        },
+      ],
     },
     {
       label: 'ゲームモード',
