@@ -400,6 +400,7 @@ setInterval(() => {
     const nx = Math.max(-1, Math.min(1, (cur.x - cx) / (b.width * 1.5)));
     const ny = Math.max(-1, Math.min(1, -(cur.y - cy) / (b.height * 1.2)));
     win.webContents.send('cursor:pos', { x: nx, y: ny });
+    updatePeekCursor(cur);
   } catch {}
 }, 50);
 ipcMain.handle('settings:get', () => publicSettings());
@@ -1229,6 +1230,7 @@ function enforceWindowSize() {
 
 ipcMain.on('window:move-by', (_event, dx, dy) => {
   if (!win || !Number.isFinite(dx) || !Number.isFinite(dy)) return;
+  if (peek) exitPeek(); // grabbed her: peeking ends
   const { width: WIN_WIDTH, height: WIN_HEIGHT } = winSize();
   const bounds = win.getBounds();
   const x = Math.round(bounds.x + dx);
@@ -1260,7 +1262,17 @@ ipcMain.on('perch:mode', (_e, mode) => {
   }
 });
 ipcMain.on('window:drag-end', () => {
-  if (app.isPackaged || !win) return;
+  if (!win) return;
+  // Dropped with her centre near a screen edge: hide off-screen and
+  // peek when the cursor approaches (needs the Peeking motion file).
+  if (fs.existsSync(hideMotionPath)) {
+    const b = win.getBounds();
+    const disp = screen.getDisplayMatching(b).bounds;
+    const cx = b.x + b.width / 2;
+    if (cx - disp.x < 180) { enterPeek('left', disp, b.y); return; }
+    if (disp.x + disp.width - cx < 180) { enterPeek('right', disp, b.y); return; }
+  }
+  if (app.isPackaged) { win.webContents.send('perch:state', null); return; }
   const { execFile } = require('child_process');
   execFile('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(__dirname.replace('app.asar', 'app.asar.unpacked'), 'perch.ps1')],
     { timeout: 4000, windowsHide: true }, (err, stdout) => {
@@ -1393,6 +1405,7 @@ function createWindow() {
   screen.on('display-metrics-changed', enforceWindowSize);
   if (!settings.avatarVisible) win.hide();
   win.on('moved', () => {
+    if (peek) return; // off-screen peek positions are not a home position
     const b = win.getBounds();
     settings.windowPos = { x: b.x, y: b.y };
     saveSettings();
@@ -1414,6 +1427,69 @@ let perchModeMain = null;
 let perchTargetHwnd = null;
 let perchTargetTitle = null;
 let perchMissCount = 0;
+
+// ---- Peeking: dropped at a screen edge she hides off-screen; the
+// cursor coming near that edge brings her face out (Peeking motion),
+// moving away hides her again. Grabbing her (drag) cancels it.
+let peek = null; // { side:'left'|'right', disp:{x,y,width,height}, y, shown }
+let peekAnim = null;
+function peekHiddenX() {
+  const { width } = winSize();
+  return peek.side === 'left' ? peek.disp.x - width + 16 : peek.disp.x + peek.disp.width - 16;
+}
+function peekShownX() {
+  const { width } = winSize();
+  // Model sits near the window centre: bring the centre ~110px inside
+  // the edge so her face (leaning out in the motion) is visible.
+  return peek.side === 'left'
+    ? peek.disp.x - width / 2 + 110
+    : peek.disp.x + peek.disp.width - width / 2 - 110;
+}
+function slideWindowTo(x, y) {
+  if (!win || win.isDestroyed()) return;
+  clearInterval(peekAnim);
+  const b = win.getBounds();
+  const sx = b.x, sy = b.y, t0 = Date.now(), dur = 280;
+  peekAnim = setInterval(() => {
+    if (!win || win.isDestroyed()) { clearInterval(peekAnim); return; }
+    const t = Math.min(1, (Date.now() - t0) / dur);
+    const e = 1 - Math.pow(1 - t, 3);
+    const { width, height } = winSize();
+    win.setBounds({ x: Math.round(sx + (x - sx) * e), y: Math.round(sy + (y - sy) * e), width, height });
+    if (t >= 1) clearInterval(peekAnim);
+  }, 16);
+}
+function enterPeek(side, disp, y) {
+  peek = { side, disp, y, shown: false };
+  perchState = 'edge';
+  perchTargetHwnd = null; perchTargetTitle = null; perchMissCount = 0;
+  perchTopDip = null; perchModeMain = 'hide';
+  debugLog('peek enter side=' + side);
+  win.webContents.send('perch:state', 'hide');
+  slideWindowTo(peekHiddenX(), y);
+}
+function exitPeek() {
+  if (!peek) return;
+  peek = null;
+  clearInterval(peekAnim);
+  if (perchState === 'edge') perchState = null;
+  perchModeMain = null;
+  debugLog('peek exit');
+}
+function updatePeekCursor(cur) {
+  if (!peek || !win || win.isDestroyed() || !win.isVisible()) return;
+  const right = peek.disp.x + peek.disp.width;
+  const dist = peek.side === 'left' ? cur.x - peek.disp.x : right - cur.x;
+  const { height } = winSize();
+  const yNear = cur.y >= peek.y - 60 && cur.y <= peek.y + height + 60;
+  if (!peek.shown && dist <= 140 && yNear) {
+    peek.shown = true;
+    slideWindowTo(peekShownX(), peek.y);
+  } else if (peek.shown && (dist > 240 || !yNear)) {
+    peek.shown = false;
+    slideWindowTo(peekHiddenX(), peek.y);
+  }
+}
 function startPerchPoller() {
   if (perchTimer) return;
   const { execFile } = require('child_process');
@@ -1458,17 +1534,13 @@ function startPerchPoller() {
             return;
           }
         }
-        // Screen edge: avatar window touching left/right display edge.
-        const disp = screen.getDisplayMatching(b);
-        const wa = disp.bounds;
-        const atEdge = b.x <= wa.x + 24 || b.x + b.width >= wa.x + wa.width - 24;
-        const next = atEdge && fs.existsSync(hideMotionPath) ? 'edge' : perchState === 'perch' ? 'perch' : found ? 'perch' : null;
+        if (peek) return; // peeking owns the window position
+        const next = perchState === 'perch' ? 'perch' : found ? 'perch' : null;
         if (next === perchState) return;
         perchState = next;
         if (next === null) { perchTargetHwnd = null; perchTargetTitle = null; perchMissCount = 0; perchTopDip = null; perchModeMain = null; }
         let mode = null;
-        if (next === 'edge') { mode = 'hide'; debugLog('perch edge hide'); }
-        else if (found) {
+        if (found) {
           const hasSit = fs.existsSync(sittingMotionPath);
           const hasLie = fs.existsSync(lyingMotionPath);
           perchFlip = !perchFlip;
@@ -1653,8 +1725,10 @@ function rebuildTrayMenu() {
         const { width, height } = winSize();
         const x = workArea.x + workArea.width - width - 16;
         const y = workArea.y + workArea.height - height - 16;
+        exitPeek();
         settings.windowPos = { x, y }; saveSettings();
         win.setBounds({ x, y, width, height });
+        win.webContents.send('perch:state', null);
       },
     },
     { label: 'アップデート確認', click: () => checkForUpdate(true) },
