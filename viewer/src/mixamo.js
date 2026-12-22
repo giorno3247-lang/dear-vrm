@@ -451,3 +451,48 @@ export async function loadMixamoAnimation(url, vrm) {
   if (!tracks.length) throw new Error('リターゲットできるトラックがない');
   return new THREE.AnimationClip(clip.name || 'mixamo', clip.duration, tracks);
 }
+
+// Mirror a retargeted clip left<->right, so a motion authored for one
+// screen edge (Peeking, authored for the right edge) also works on the
+// other without authoring a second file. Tracks here are already on
+// normalized humanoid bones: swap left/right bones, reflect each
+// local rotation across the sagittal plane (quaternion x,y,z,w ->
+// x,-y,-z,w), and flip the hips position x.
+export function mirrorAnimationClip(clip, vrm) {
+  const nodeNameByBone = new Map();
+  const boneByNodeName = new Map();
+  for (const boneName of new Set(Object.values(rigMap))) {
+    const node = vrm.humanoid.getNormalizedBoneNode(boneName);
+    if (!node) continue;
+    nodeNameByBone.set(boneName, node.name);
+    boneByNodeName.set(node.name, boneName);
+  }
+  const mirroredBone = (boneName) => boneName.startsWith('left')
+    ? 'right' + boneName.slice(4)
+    : boneName.startsWith('right') ? 'left' + boneName.slice(5) : boneName;
+  const tracks = [];
+  for (const track of clip.tracks) {
+    const dot = track.name.lastIndexOf('.');
+    const boneName = boneByNodeName.get(track.name.slice(0, dot));
+    if (!boneName) continue;
+    const targetName = nodeNameByBone.get(mirroredBone(boneName));
+    if (!targetName) continue;
+    const propertyName = track.name.slice(dot + 1);
+    const values = Array.from(track.values);
+    if (track instanceof THREE.QuaternionKeyframeTrack) {
+      for (let i = 0; i < values.length; i += 4) {
+        values[i + 1] = -values[i + 1];
+        values[i + 2] = -values[i + 2];
+      }
+      tracks.push(new THREE.QuaternionKeyframeTrack(
+        `${targetName}.${propertyName}`, track.times, values,
+      ));
+    } else if (track instanceof THREE.VectorKeyframeTrack) {
+      for (let i = 0; i < values.length; i += 3) values[i] = -values[i];
+      tracks.push(new THREE.VectorKeyframeTrack(
+        `${targetName}.${propertyName}`, track.times, values,
+      ));
+    }
+  }
+  return new THREE.AnimationClip((clip.name || 'mixamo') + '-mirrored', clip.duration, tracks);
+}

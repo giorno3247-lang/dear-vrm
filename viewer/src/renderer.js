@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { loadMixamoAnimation } from './mixamo.js';
+import { loadMixamoAnimation, mirrorAnimationClip } from './mixamo.js';
 
 const params = new URLSearchParams(location.search);
 const vrmUrl = params.get('vrm');
@@ -108,7 +108,8 @@ function updateMotion() {
     : (thinking && thinkingAction) ? thinkingAction
     : (perchMode === 'sit' && sittingAction) ? sittingAction
     : (perchMode === 'lounge' && lyingAction) ? lyingAction
-    : (perchMode === 'hide' && hideAction) ? hideAction
+    : (perchMode === 'hide-left' && hideActionMirrored) ? hideActionMirrored
+    : ((perchMode === 'hide-right' || perchMode === 'hide') && hideAction) ? hideAction
     : (idleVariantAction && performance.now() < idleVariantUntil) ? idleVariantAction : idleAction;
   if (!desired || desired === currentAction) return;
   desired.reset().setEffectiveWeight(1).play();
@@ -329,6 +330,7 @@ let reactionUntil = 0;
 let sittingAction = null;
 let lyingAction = null;
 let hideAction = null;
+let hideActionMirrored = null;
 let perchMode = null;
 let perchBaseMode = null;
 let perchSwapTimer = null;
@@ -469,6 +471,12 @@ async function init() {
         const a = mixer.clipAction(c);
         a.setLoop(THREE.LoopRepeat, Infinity);
         assign(a);
+        if (url === hideUrl) {
+          // Peeking is authored leaning out of the right edge; the
+          // left edge plays a mirrored copy instead of a second file.
+          hideActionMirrored = mixer.clipAction(mirrorAnimationClip(c, vrm));
+          hideActionMirrored.setLoop(THREE.LoopRepeat, Infinity);
+        }
         // Max value change across tracks: ~0 means the FBX exported
         // without any actual motion (e.g. keyframes lost on export).
         let maxVar = 0;

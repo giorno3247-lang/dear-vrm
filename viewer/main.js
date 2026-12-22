@@ -1439,12 +1439,12 @@ function peekHiddenX() {
 }
 function peekShownX() {
   const { width } = winSize();
-  // Model sits near the window centre: bring the centre only ~40px
+  // Model sits near the window centre: bring the centre only ~20px
   // inside the edge so just her face and shoulder tip (leaning out in
   // the motion) show, with the body still off-screen.
   return peek.side === 'left'
-    ? peek.disp.x - width / 2 + 40
-    : peek.disp.x + peek.disp.width - width / 2 - 40;
+    ? peek.disp.x - width / 2 + 20
+    : peek.disp.x + peek.disp.width - width / 2 - 20;
 }
 function slideWindowTo(x, y) {
   if (!win || win.isDestroyed()) return;
@@ -1467,7 +1467,9 @@ function enterPeek(side, disp, y) {
   perchTargetHwnd = null; perchTargetTitle = null; perchMissCount = 0;
   perchTopDip = null; perchModeMain = 'hide';
   debugLog('peek enter side=' + side);
-  win.webContents.send('perch:state', 'hide');
+  // Tell the renderer which edge, so it can mirror the Peeking
+  // motion on the left edge (the file is authored for the right).
+  win.webContents.send('perch:state', 'hide-' + side);
   slideWindowTo(peekHiddenX(), y);
 }
 function exitPeek() {
