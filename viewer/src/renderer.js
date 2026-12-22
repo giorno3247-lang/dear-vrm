@@ -341,16 +341,21 @@ window.viewerConfig?.onPerch?.((mode) => {
   updateMotion();
   // While sitting, occasionally lounge for a while, then sit again.
   const scheduleSwap = () => {
+    // Sit for a while, lounge briefly, then sit again. Exactly one
+    // timer is pending at a time; scheduling extra timers here made
+    // them multiply until sit/lounge toggled rapidly.
+    const delay = perchMode === 'lounge' ? 12000 : 25000 + Math.random() * 20000;
     perchSwapTimer = setTimeout(() => {
       if (perchBaseMode !== 'sit' || draggingAvatar) return;
       perchMode = perchMode === 'sit' ? 'lounge' : 'sit';
       window.viewerConfig?.perchMode?.(perchMode);
       updateMotion();
-      perchSwapTimer = setTimeout(scheduleSwap, perchMode === 'lounge' ? 12000 : 0);
-      if (perchMode === 'sit') scheduleSwap();
-    }, 25000 + Math.random() * 20000);
+      scheduleSwap();
+    }, delay);
   };
-  if (mode === 'sit') scheduleSwap();
+  // Without a lounge motion, swapping would fall back to standing
+  // idle while perched, so only swap when the motion exists.
+  if (mode === 'sit' && lyingAction) scheduleSwap();
 });
 // Live settings pushed from the main process (tray / settings window).
 let appSettings = { fureaiMode: false, gameModeActive: false, bubblePosition: 'top' };
