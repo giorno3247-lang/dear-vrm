@@ -4,6 +4,7 @@ import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { loadMixamoAnimation, mirrorAnimationClip } from './mixamo.js';
 
+const DOWN = new THREE.Vector3(0, -1, 0);
 const params = new URLSearchParams(location.search);
 const vrmUrl = params.get('vrm');
 const motionUrl = params.get('motion');
@@ -616,19 +617,20 @@ renderer.setAnimationLoop(() => {
         currentVrm.expressionManager?.setValue(name, cur + (target - cur) * 0.15);
       }
     } catch {}
-    // Perched: let spring-bone hair drape toward the viewer, as if
-    // hanging over the window edge in front of her.
+    // Perched: spring-bone gravity points straight down. (An earlier
+    // version tilted it toward the viewer to drape hair over the
+    // window edge, but that read as gravity pulling forward.)
+    // Standing restores the model's own gravity direction.
     try {
       const joints = currentVrm.springBoneManager?.joints;
       if (joints) {
-        const targetZ = perchMode ? 0.85 : 0;
         for (const j of joints) {
           const g = j.settings?.gravityDir;
           if (!g) continue;
-          if (j._origGravityZ === undefined) j._origGravityZ = g.z;
-          const want = j._origGravityZ + targetZ;
-          g.z += (want - g.z) * 0.05;
-          g.normalize();
+          if (!j._origGravityDir) j._origGravityDir = g.clone();
+          const want = perchMode ? DOWN : j._origGravityDir;
+          g.lerp(want, 0.05);
+          if (g.lengthSq() > 0) g.normalize();
         }
       }
     } catch {}
