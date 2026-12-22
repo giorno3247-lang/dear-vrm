@@ -416,90 +416,67 @@ async function init() {
     if (idleAction) { idleAction.setLoop(THREE.LoopRepeat, Infinity); idleAction.play(); }
     currentAction = idleAction;
     idleActions = [idleAction];
-    for (const url of idleUrls.slice(1)) {
-      try {
-        const c = await loadMixamoAnimation(url, vrm);
-        const a = mixer.clipAction(c);
-        a.setLoop(THREE.LoopRepeat, Infinity);
-        idleActions.push(a);
-      } catch (e) { console.warn('Idle variant failed', e); }
-    }
-    if (idleActions.length > 1) {
-      setInterval(() => {
-        if (draggingAvatar || thinking || (reactionAction && performance.now() < reactionUntil)) return;
-        const variants = idleActions.slice(1);
-        idleVariantAction = variants[Math.floor(Math.random() * variants.length)];
-        idleVariantUntil = performance.now() + 4000;
-        updateMotion();
-        setTimeout(() => { idleVariantAction = null; updateMotion(); }, 4100);
-      }, 8000);
-    }
-    if (hangingUrl) {
-      try {
-        const hangingClip = await loadMixamoAnimation(hangingUrl, vrm);
-        hangingAction = mixer.clipAction(hangingClip);
-        hangingAction.setLoop(THREE.LoopRepeat, Infinity);
-      } catch (e) { console.warn('Hanging motion failed', e); }
-    }
-    if (thinkingUrl) {
-      try {
-        const thinkingClip = await loadMixamoAnimation(thinkingUrl, vrm);
-        thinkingAction = mixer.clipAction(thinkingClip);
-        thinkingAction.setLoop(THREE.LoopRepeat, Infinity);
-      } catch (e) { console.warn('Thinking motion failed', e); }
-    }
-    for (const [url, assign] of [
-      [wavingUrl, (a) => { wavingAction = a; }],
-      [bashfulUrl, (a) => { bashfulAction = a; }],
-    ]) {
-      if (!url) continue;
-      try {
-        const clip2 = await loadMixamoAnimation(url, vrm);
-        const action = mixer.clipAction(clip2);
-        action.setLoop(THREE.LoopRepeat, Infinity);
-        assign(action);
-      } catch (e) { console.warn('Reaction motion failed', e); }
-    }
-    for (const [url, assign] of [
-      [sittingUrl, (a) => { sittingAction = a; }],
-      [lyingUrl, (a) => { lyingAction = a; }],
-      [hideUrl, (a) => { hideAction = a; }],
-    ]) {
-      if (!url) continue;
+    // Only the idle motion blocks startup. The rest load in parallel in
+    // the background: Blender "All Actions" FBX files can be 10MB+ each
+    // and parsing them one by one kept the status screen up for seconds.
+    // Each action simply becomes available when its file finishes.
+    const loadAction = async (url, label, assign, onClip) => {
+      if (!url) return;
       try {
         const c = await loadMixamoAnimation(url, vrm);
         const a = mixer.clipAction(c);
         a.setLoop(THREE.LoopRepeat, Infinity);
         assign(a);
-        if (url === hideUrl) {
-          // Peeking is authored leaning out of the right edge; the
-          // left edge plays a mirrored copy instead of a second file.
-          hideActionMirrored = mixer.clipAction(mirrorAnimationClip(c, vrm));
-          hideActionMirrored.setLoop(THREE.LoopRepeat, Infinity);
-        }
-        // Max value change across tracks: ~0 means the FBX exported
-        // without any actual motion (e.g. keyframes lost on export).
-        let maxVar = 0;
-        for (const t of c.tracks) {
-          const stride = t.getValueSize();
-          for (let i = stride; i < t.values.length; i++) {
-            maxVar = Math.max(maxVar, Math.abs(t.values[i] - t.values[i % stride]));
-          }
-        }
-        window.viewerConfig?.logError?.('perch motion loaded url=' + url + ' duration=' + c.duration.toFixed(2) + ' tracks=' + c.tracks.length + ' maxVar=' + maxVar.toFixed(4));
+        onClip?.(c);
+        updateMotion();
       } catch (e) {
-        console.warn('Perch motion failed', e);
-        window.viewerConfig?.logError?.('perch motion failed url=' + url + ' err=' + (e && e.message));
+        console.warn(label + ' motion failed', e);
+        window.viewerConfig?.logError?.(label + ' motion failed url=' + url + ' err=' + (e && e.message));
       }
-    }
-    for (const url of reactionUrls) {
-      try {
-        const clip3 = await loadMixamoAnimation(url, vrm);
-        const action = mixer.clipAction(clip3);
-        action.setLoop(THREE.LoopRepeat, Infinity);
-        reactionActions.push(action);
-      } catch (e) { console.warn('Reaction variant failed', e); }
-    }
+    };
+    const perchLog = (url) => (c) => {
+      // Max value change across tracks: ~0 means the FBX exported
+      // without any actual motion (e.g. keyframes lost on export).
+      let maxVar = 0;
+      for (const t of c.tracks) {
+        const stride = t.getValueSize();
+        for (let i = stride; i < t.values.length; i++) {
+          maxVar = Math.max(maxVar, Math.abs(t.values[i] - t.values[i % stride]));
+        }
+      }
+      window.viewerConfig?.logError?.('perch motion loaded url=' + url + ' duration=' + c.duration.toFixed(2) + ' tracks=' + c.tracks.length + ' maxVar=' + maxVar.toFixed(4));
+    };
+    Promise.all([
+      ...idleUrls.slice(1).map((url) => loadAction(url, 'Idle variant',
+        (a) => idleActions.push(a))),
+      loadAction(hangingUrl, 'Hanging', (a) => { hangingAction = a; }),
+      loadAction(thinkingUrl, 'Thinking', (a) => { thinkingAction = a; }),
+      loadAction(wavingUrl, 'Reaction', (a) => { wavingAction = a; }),
+      loadAction(bashfulUrl, 'Reaction', (a) => { bashfulAction = a; }),
+      loadAction(sittingUrl, 'Perch', (a) => { sittingAction = a; }, perchLog(sittingUrl)),
+      loadAction(lyingUrl, 'Perch', (a) => { lyingAction = a; }, perchLog(lyingUrl)),
+      loadAction(hideUrl, 'Perch', (a) => { hideAction = a; }, (c) => {
+        // Peeking is authored leaning out of the right edge; the
+        // left edge plays a mirrored copy instead of a second file.
+        hideActionMirrored = mixer.clipAction(mirrorAnimationClip(c, vrm));
+        hideActionMirrored.setLoop(THREE.LoopRepeat, Infinity);
+        perchLog(hideUrl)(c);
+      }),
+      ...reactionUrls.map((url) => loadAction(url, 'Reaction variant',
+        (a) => reactionActions.push(a))),
+    ]).then(() => {
+      if (idleActions.length > 1) {
+        setInterval(() => {
+          if (draggingAvatar || thinking || (reactionAction && performance.now() < reactionUntil)) return;
+          const variants = idleActions.slice(1);
+          idleVariantAction = variants[Math.floor(Math.random() * variants.length)];
+          idleVariantUntil = performance.now() + 4000;
+          updateMotion();
+          setTimeout(() => { idleVariantAction = null; updateMotion(); }, 4100);
+        }, 8000);
+      }
+      window.viewerConfig?.logError?.('all motions loaded');
+    });
     updateMotion();
     statusEl.style.display = 'none';
     if (!idleAction) applyFallbackPose(vrm);

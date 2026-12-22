@@ -16,3 +16,5 @@ viewer/build/whisper/
 booth/
 !viewer/assets/timer/*.wav
 !viewer/assets/voice/*.wav
+*.fbx.bak
+motions-stripped/
