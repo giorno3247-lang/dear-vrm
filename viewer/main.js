@@ -1261,6 +1261,47 @@ ipcMain.on('perch:mode', (_e, mode) => {
     saveSettings();
   }
 });
+// Parse perch.ps1 output into window rects, front-to-back. Older
+// helper output without a z field falls back to listing order.
+function parsePerchWindows(stdout) {
+  const windows = [];
+  for (const line of String(stdout).split(/\r?\n/)) {
+    if (!line.trim()) continue;
+    let w; try { w = JSON.parse(line); } catch { continue; }
+    if (!w) continue;
+    if (!Number.isFinite(w.z)) w.z = windows.length;
+    windows.push(w);
+  }
+  return windows;
+}
+// Is candidate w's top edge actually visible where she would sit?
+// A window behind another one has its top edge covered by the front
+// window, and snapping to that hidden edge looks like being sucked
+// onto the back window. Require the seat point (her centre, clamped
+// into the overlap) to be uncovered and at least half of the
+// overlapped edge segment to be visible.
+function perchEdgeVisible(windows, w, left, right) {
+  const x1 = Math.max(left, w.left), x2 = Math.min(right, w.right);
+  if (x2 <= x1) return false;
+  const seatX = Math.min(Math.max((left + right) / 2, x1), x2);
+  const covered = [];
+  for (const f of windows) {
+    if (f.z >= w.z || /Dear VRM/i.test(f.title || '')) continue;
+    if (f.top > w.top || f.bottom <= w.top) continue; // does not cover the edge line
+    if (seatX >= f.left && seatX < f.right) return false;
+    const cx1 = Math.max(x1, f.left), cx2 = Math.min(x2, f.right);
+    if (cx2 > cx1) covered.push([cx1, cx2]);
+  }
+  covered.sort((a, b) => a[0] - b[0]);
+  let coveredLen = 0, curL = null, curR = null;
+  for (const [a, b] of covered) {
+    if (curL === null) { curL = a; curR = b; }
+    else if (a <= curR) curR = Math.max(curR, b);
+    else { coveredLen += curR - curL; curL = a; curR = b; }
+  }
+  if (curL !== null) coveredLen += curR - curL;
+  return (x2 - x1) - coveredLen >= (x2 - x1) * 0.5;
+}
 ipcMain.on('window:drag-end', () => {
   if (!win) return;
   // Dropped with her centre near a screen edge: hide off-screen and
@@ -1284,17 +1325,18 @@ ipcMain.on('window:drag-end', () => {
       const hip = (b.y + b.height * 0.55) * scale;
       const left = b.x * scale, right = (b.x + b.width) * scale;
       let best = null;
-      for (const line of String(stdout).split(/\r?\n/)) {
-        if (!line.trim()) continue;
-        let w; try { w = JSON.parse(line); } catch { continue; }
-        if (!w || /Dear VRM/i.test(w.title || '')) continue;
+      const windows = parsePerchWindows(stdout);
+      for (const w of windows) {
+        if (/Dear VRM/i.test(w.title || '')) continue;
         if (w.right - w.left < 200 || w.bottom - w.top < 100) continue;
         const overlap = Math.min(right, w.right) - Math.max(left, w.left);
         const gap = hip - w.top;
-        debugLog('snap cand "' + w.title + '" overlap=' + Math.round(overlap) + ' gap=' + Math.round(gap));
-        if (overlap > (right - left) * 0.3 && gap > -100 * scale && gap < 260 * scale) {
-          if (!best || Math.abs(gap) < Math.abs(best.gap)) best = { w, gap };
-        }
+        if (!(overlap > (right - left) * 0.3 && gap > -100 * scale && gap < 260 * scale)) continue;
+        // Only sit on a top edge that is actually visible; a back
+        // window's edge hidden behind the front window is not a seat.
+        const visible = perchEdgeVisible(windows, w, left, right);
+        debugLog('snap cand "' + w.title + '" overlap=' + Math.round(overlap) + ' gap=' + Math.round(gap) + ' visible=' + visible);
+        if (visible && (!best || Math.abs(gap) < Math.abs(best.gap))) best = { w, gap };
       }
       if (!best) {
         // Taskbar: work area bottom edge counts as a perch too.
@@ -1512,16 +1554,18 @@ function startPerchPoller() {
         const left = b.x * scale, right = (b.x + b.width) * scale;
         let found = null;
         let targetSeen = false;
-        for (const line of String(stdout).split(/\r?\n/)) {
-          if (!line.trim()) continue;
-          let w; try { w = JSON.parse(line); } catch { continue; }
-          if (!w) continue;
+        const windows = parsePerchWindows(stdout);
+        for (const w of windows) {
           if (perchTargetHwnd !== null && w.hwnd === perchTargetHwnd) targetSeen = true;
           if (/Dear VRM/i.test(w.title || '')) continue;
           if (w.right - w.left < 200 || w.bottom - w.top < 100) continue;
           const overlap = Math.min(right, w.right) - Math.max(left, w.left);
           const gap = bottom - w.top;
-          if (!found && overlap > (right - left) * 0.4 && gap > -260 * scale && gap < 160 * scale) found = w;
+          // Front-to-back order: the first match is the frontmost
+          // qualifying window, and its top edge must be visible
+          // (not covered by a window in front of it).
+          if (!found && overlap > (right - left) * 0.4 && gap > -260 * scale && gap < 160 * scale
+              && perchEdgeVisible(windows, w, left, right)) found = w;
         }
         // Sitting window minimized/closed/hidden: it drops out of the
         // list (perch.ps1 skips iconic/invisible windows). Require a
