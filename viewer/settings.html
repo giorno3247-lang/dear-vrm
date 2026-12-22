@@ -18,6 +18,8 @@
     padding: 16px 18px; margin-bottom: 16px;
   }
   h2 { font-size: 16px; margin: 0 0 12px; }
+  h3 { font-size: 14px; margin: 18px 0 4px; color: #d8d8d8; }
+  h3:first-of-type { margin-top: 10px; }
   label { display: block; margin: 10px 0 4px; color: #d8d8d8; }
   .hint { color: #a8a8a8; font-size: 12px; margin-top: 2px; }
   input[type="text"], input[type="number"], textarea, select {
@@ -121,6 +123,7 @@
 <section>
   <h2>💬 セリフ</h2>
   <p class="hint">タイマーとふれあいのセリフです。空欄なら既定のセリフになります。音声ファイルは別途差し替えてください。</p>
+  <h3>⏰ タイマー</h3>
   <label for="line-alarm">アラーム</label>
   <input type="text" id="line-alarm" placeholder="時間になりましたよ！">
   <label for="line-time">タイマー終了</label>
@@ -131,6 +134,7 @@
   <input type="text" id="line-work" placeholder="作業を再開しましょう！">
   <label for="line-done">ポモドーロ全セット終了</label>
   <input type="text" id="line-done" placeholder="お疲れさまでした！全部終わりましたよ。">
+  <h3>💗 ふれあい</h3>
   <label for="line-fureai-0">ふれあい1</label>
   <input type="text" id="line-fureai-0" placeholder="な、なんですか？くすぐったいです！">
   <label for="line-fureai-1">ふれあい2</label>
