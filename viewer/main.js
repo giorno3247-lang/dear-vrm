@@ -420,8 +420,8 @@ ipcMain.handle('settings:save', (_event, patch) => {
   if (Number.isFinite(patch?.brightness)) clean.brightness = Math.min(2, Math.max(0.3, patch.brightness));
   if (typeof patch?.cameraAdjust === 'boolean') clean.cameraAdjust = patch.cameraAdjust;
   if ([30, 45, 60].includes(patch?.fps)) clean.fps = patch.fps;
-  if (Number.isFinite(patch?.perchSitOffset)) clean.perchSitOffset = Math.min(300, Math.max(-400, patch.perchSitOffset));
-  if (Number.isFinite(patch?.perchLoungeOffset)) clean.perchLoungeOffset = Math.min(300, Math.max(-400, patch.perchLoungeOffset));
+  if (Number.isFinite(patch?.perchSitOffset)) clean.perchSitOffset = Math.min(800, Math.max(-800, patch.perchSitOffset));
+  if (Number.isFinite(patch?.perchLoungeOffset)) clean.perchLoungeOffset = Math.min(800, Math.max(-800, patch.perchLoungeOffset));
   if (typeof patch?.weatherPlace === 'string') clean.weatherPlace = patch.weatherPlace.trim();
   if (typeof patch?.ttsEnabled === 'boolean') clean.ttsEnabled = patch.ttsEnabled;
   if (typeof patch?.ttsUrl === 'string' && patch.ttsUrl.trim()) clean.ttsUrl = patch.ttsUrl.trim().replace(/\/$/,'');
