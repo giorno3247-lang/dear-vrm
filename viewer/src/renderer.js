@@ -161,7 +161,7 @@ renderer.domElement.addEventListener('pointerdown', (e) => {
       setDragging(true);
       try { renderer.domElement.setPointerCapture(pendingDrag.pointerId); } catch {}
       pendingDrag = null;
-    }, 500);
+    }, 200);
   }
 });
 renderer.domElement.addEventListener('pointermove', (e) => {
@@ -215,7 +215,7 @@ function playReaction() {
   speakFureai(index).catch((err) => console.warn('Fureai TTS failed', err));
 }
 // Right-click on her opens the quick menu; fureai is a short
-// left-click. Dragging starts after a 0.5s hold so clicks don't move her.
+// left-click. Dragging starts after a 0.2s hold so clicks don't move her.
 // Capture phase on window runs before OrbitControls' own pointerdown
 // on the canvas, so a right-click starting on her does not also pan
 // the camera; right-drag on empty space (or with fureai off) still pans.
@@ -240,7 +240,7 @@ const endAvatarDrag = (e) => {
   if (!wasDragging && leftClickCandidate && e && e.button === 0 && Number.isFinite(e.screenX)
       && appSettings.fureaiMode && !appSettings.gameModeActive) {
     const moved = Math.hypot(e.screenX - leftClickCandidate.x, e.screenY - leftClickCandidate.y);
-    if (moved < 6 && performance.now() - leftClickCandidate.time < 500) playReaction();
+    if (moved < 6 && performance.now() - leftClickCandidate.time < 200) playReaction();
   }
   leftClickCandidate = null;
   pendingDrag = null;
