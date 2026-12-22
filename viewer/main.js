@@ -1441,10 +1441,13 @@ function peekShownX() {
   const { width } = winSize();
   // Model sits near the window centre: keep the centre 20px beyond
   // the edge so only about a third of her face (leaning out in the
-  // motion) shows, with the rest still off-screen.
+  // motion) shows, with the rest still off-screen. Her projected
+  // centre sits a little left of the window centre (camera/pose),
+  // so on the right edge she would show that much more; push the
+  // right side 30px further out to match the left edge's reveal.
   return peek.side === 'left'
     ? peek.disp.x - width / 2 - 20
-    : peek.disp.x + peek.disp.width - width / 2 + 20;
+    : peek.disp.x + peek.disp.width - width / 2 + 50;
 }
 function slideWindowTo(x, y) {
   if (!win || win.isDestroyed()) return;
