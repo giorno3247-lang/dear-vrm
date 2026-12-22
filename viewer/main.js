@@ -773,7 +773,7 @@ ipcMain.on('avatar:quick-menu', async () => {
         },
         {
           label: 'カメラ位置リセット',
-          click: () => { if (win) win.webContents.send('camera:reset'); },
+          click: () => { applySettings({ camera: null }); if (win) win.webContents.send('camera:reset'); },
         },
       ],
     },
@@ -1783,7 +1783,7 @@ function rebuildTrayMenu() {
         },
         {
           label: 'カメラ位置をリセット',
-          click: () => { if (win) win.webContents.send('camera:reset'); },
+          click: () => { applySettings({ camera: null }); if (win) win.webContents.send('camera:reset'); },
         },
         {
           label: 'カメラ位置を初期化',

@@ -79,9 +79,12 @@ window.viewerConfig?.onSaveCamera?.(async () => {
   await window.viewerConfig.saveSettings({ camera: cam });
   showBubble('カメラ位置を保存しました。');
 });
-window.viewerConfig?.onResetCamera(async () => {
-  const s = await window.viewerConfig.getSettings().catch(() => null);
-  applyCamera(s?.camera || defaultCam());
+// Reset returns to the initial framing (not the saved position):
+// restoring the saved position looks like a no-op right after saving,
+// which is when users reach for reset.
+window.viewerConfig?.onResetCamera(() => {
+  applyCamera(defaultCam());
+  showBubble('カメラ位置をリセットしました。');
 });
 window.viewerConfig?.onInitCamera?.(() => applyCamera(defaultCam()));
 renderer.domElement.style.cursor = 'grab';
