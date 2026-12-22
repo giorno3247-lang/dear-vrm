@@ -17,7 +17,7 @@
     "start": "electron .",
     "dist": "electron-builder --win nsis"
   },
-  "version": "1.4.2",
+  "version": "1.5.0",
   "build": {
     "appId": "jp.giorno3247.local-vrm-agent",
     "productName": "Dear VRM",
@@ -26,7 +26,8 @@
       "!cache/**",
       "!settings.json",
       "vroid-credentials.json",
-      "!debug.log"
+      "!debug.log",
+      "!assets/motions/**"
     ],
     "win": {
       "target": "nsis",
@@ -68,6 +69,13 @@
       {
         "from": "assets/voice/ref.wav",
         "to": "voice/ref.wav"
+      },
+      {
+        "from": "assets/motions",
+        "to": "sample-motions",
+        "filter": [
+          "*.fbx"
+        ]
       }
     ],
     "asarUnpack": [

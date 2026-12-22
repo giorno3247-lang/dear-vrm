@@ -30,6 +30,8 @@
     Delete "$INSTDIR\resources\elevate.exe"
     Delete "$INSTDIR\resources\vroid-credentials.json"
     RMDir /r "$INSTDIR\resources\whisper"
+    RMDir /r "$INSTDIR\resources\sample-motions"
+    RMDir /r "$INSTDIR\resources\sample-voices"
   ${Else}
     RMDir /r $INSTDIR
     ; Uninstall (not update): remove downloaded Whisper models.

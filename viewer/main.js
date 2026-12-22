@@ -89,6 +89,19 @@ for (const [kind, dstDir] of [['fureai', fureaiDir], ['timer', timerDir]]) {
     }
   } catch {}
 }
+// Bundled basic motions are seeded the same way: only missing files are
+// copied into resources/motions, so user-replaced motions survive updates.
+const sampleMotionsDir = app.isPackaged
+  ? path.join(process.resourcesPath, 'sample-motions')
+  : path.join(__dirname, 'assets', 'motions');
+try {
+  for (const f of fs.readdirSync(sampleMotionsDir)) {
+    if (!f.toLowerCase().endsWith('.fbx')) continue;
+    try {
+      fs.copyFileSync(path.join(sampleMotionsDir, f), path.join(motionsDir, f), fs.constants.COPYFILE_EXCL);
+    } catch {}
+  }
+} catch {}
 
 // Renamed from local-vrm-agent to Dear VRM: carry over settings/cache and
 // user-supplied motions/timer files from the old locations on first run.
