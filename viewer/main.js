@@ -1439,12 +1439,12 @@ function peekHiddenX() {
 }
 function peekShownX() {
   const { width } = winSize();
-  // Model sits near the window centre: bring the centre only ~20px
-  // inside the edge so just her face and shoulder tip (leaning out in
-  // the motion) show, with the body still off-screen.
+  // Model sits near the window centre: keep the centre right at the
+  // edge so only about half her face (leaning out in the motion)
+  // shows, with the rest still off-screen.
   return peek.side === 'left'
-    ? peek.disp.x - width / 2 + 20
-    : peek.disp.x + peek.disp.width - width / 2 - 20;
+    ? peek.disp.x - width / 2
+    : peek.disp.x + peek.disp.width - width / 2;
 }
 function slideWindowTo(x, y) {
   if (!win || win.isDestroyed()) return;
