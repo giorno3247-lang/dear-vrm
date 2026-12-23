@@ -1499,6 +1499,10 @@ function createWindow() {
     if (fs.existsSync(f)) idleUrls.push(fileUrl(f));
     else if (i === 1 && fs.existsSync(motionPath)) idleUrls.push(fileUrl(motionPath));
   }
+  // Yawn is a named idle variant (not an IdleNN slot), so Idle03
+  // stays free for an ordinary variant without the yawn expression.
+  const yawnMotionPath = path.join(motionsDir, 'Yawn.fbx');
+  if (fs.existsSync(yawnMotionPath)) idleUrls.push(fileUrl(yawnMotionPath));
   const reactionUrls = [];
   for (let i = 1; i <= 10; i++) {
     const f = path.join(motionsDir, 'Reaction' + String(i).padStart(2, '0') + '.fbx');

@@ -350,8 +350,8 @@ function tagAction(action, clip, url, vrm) {
   try { base = decodeURIComponent(new URL(url).pathname).split('/').pop() || ''; }
   catch { base = String(url || '').split(/[\/]/).pop() || ''; }
   const name = base.replace(/\.[^.]*$/, '').toLowerCase();
-  action._isYawn = name === 'idle03'
-    || /(^|\|)idle0?3$/i.test(clip.name || '');
+  action._isYawn = name === 'yawn'
+    || /(^|\|)yawn$/i.test(clip.name || '');
   let maxAngle = 0;
   for (const boneName of ['head', 'neck']) {
     const node = vrm?.humanoid?.getNormalizedBoneNode(boneName);
@@ -370,7 +370,7 @@ function tagAction(action, clip, url, vrm) {
   return action;
 }
 // Yawn expression from clip progress: eyes close and the mouth
-// opens (aa) through the middle of Idle03, then release. Binary
+// opens (aa) through the middle of Yawn, then release. Binary
 // 0/1 only (no in-between shape-key values): on from 1/6 to 5/6
 // of the clip, matching the motion's rise and settle keyframes.
 function yawnAmount() {
@@ -514,7 +514,7 @@ async function init() {
     ]).then(() => {
       if (idleActions.length > 1) {
         // Idle01 plays 1-3 loops (random), then a variant
-        // (Idle02 onward) plays exactly 1 loop, and so on. Loop
+        // (Idle02 onward and Yawn) plays exactly 1 loop, and so on. Loop
         // counts are based on each clip's own length, so a long
         // motion is not cut off mid-pose.
         const clipMs = (action) => {
@@ -674,7 +674,7 @@ renderer.setAnimationLoop(() => {
       }
     } catch {}
     // Lip sync: drive the 'aa' mouth shape from playback volume.
-    // During a yawn (Idle03) the mouth opens with the motion instead.
+    // During Yawn the mouth opens with the motion instead.
     const yawn = yawnAmount();
     try { currentVrm.expressionManager?.setValue('aa', Math.max(mouthLevel, yawn)); } catch {}
     // Blinking: brief blink every 2-5s.
