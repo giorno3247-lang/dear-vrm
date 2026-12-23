@@ -436,6 +436,44 @@ setInterval(() => {
 }, 50);
 ipcMain.handle('settings:get', () => publicSettings());
 function restartApp() { app.relaunch(); app.quit(); }
+// Explicit quit (tray / quick menu 終了): if a local Ollama is running,
+// offer to stop it too so it does not keep holding VRAM after Dear VRM
+// closes. Restart and update quits skip this on purpose.
+let quitPromptOpen = false;
+async function quitApp() {
+  if (quitPromptOpen) return;
+  quitPromptOpen = true;
+  try {
+    let local = false;
+    try { local = ['127.0.0.1', 'localhost', '::1'].includes(new URL(OLLAMA_URL).hostname); } catch {}
+    let running = false;
+    if (local) {
+      try {
+        const res = await fetch(OLLAMA_URL + '/api/tags', { signal: AbortSignal.timeout(1500) });
+        running = res.ok;
+      } catch { /* not running: quit silently */ }
+    }
+    if (running) {
+      const { response } = await showDialog({
+        type: 'info', title: 'Ollama',
+        message: 'Ollamaも終了しますか？',
+        buttons: ['終了する', 'しない'], defaultId: 0, cancelId: 1,
+      });
+      if (response === 0 && process.platform === 'win32') {
+        // Tray app first (it owns the server child), then the server
+        // itself in case it was started separately. /T takes the
+        // model runner children with them.
+        for (const image of ['ollama app.exe', 'ollama.exe']) {
+          await new Promise((resolve) => {
+            execFile('taskkill', ['/IM', image, '/T', '/F'], { windowsHide: true }, () => resolve());
+          });
+        }
+      }
+    }
+  } finally {
+    app.quit();
+  }
+}
 ipcMain.handle('settings:save', (_event, patch) => {
   const clean = {};
   if (typeof patch?.model === 'string' && patch.model.trim()) clean.model = patch.model.trim();
@@ -825,7 +863,7 @@ ipcMain.on('avatar:quick-menu', async () => {
     { label: '設定画面', click: openSettingsWindow },
     { type: 'separator' },
     { label: '再起動', click: restartApp },
-    { label: '終了', click: () => app.quit() },
+    { label: '終了', click: () => quitApp() },
   ]);
   menu.popup({ window: win });
 });
@@ -1895,7 +1933,7 @@ function rebuildTrayMenu() {
       click: openSettingsWindow,
     },
     { label: '再起動', click: restartApp },
-    { label: '終了', click: () => app.quit() },
+    { label: '終了', click: () => quitApp() },
     { type: 'separator' },
     { label: 'クレジット', click: openCreditsWindow },
   ]));
