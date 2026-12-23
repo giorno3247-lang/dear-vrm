@@ -321,6 +321,7 @@ let idleAction = null;
 let idleActions = [];
 let idleVariantAction = null;
 let idleVariantUntil = 0;
+let idleVariantTimer = null;
 let hangingAction = null;
 let thinkingAction = null;
 let currentAction = null;
@@ -471,12 +472,22 @@ async function init() {
     ]).then(() => {
       if (idleActions.length > 1) {
         setInterval(() => {
-          if (draggingAvatar || thinking || (reactionAction && performance.now() < reactionUntil)) return;
+          if (draggingAvatar || thinking || perchMode || (reactionAction && performance.now() < reactionUntil)) return;
+          // A variant plays for a whole number of loops of its own
+          // clip (1-4, random), so a long motion is not cut off
+          // mid-pose and a short one is not stretched. While one is
+          // playing, later ticks must not restart or replace it.
+          if (idleVariantAction && performance.now() < idleVariantUntil) return;
           const variants = idleActions.slice(1);
           idleVariantAction = variants[Math.floor(Math.random() * variants.length)];
-          idleVariantUntil = performance.now() + 4000;
+          const loops = 1 + Math.floor(Math.random() * 4);
+          const clipDuration = idleVariantAction.getClip?.().duration;
+          const durationMs = (Number.isFinite(clipDuration) && clipDuration > 0)
+            ? clipDuration * loops * 1000 : 4000;
+          idleVariantUntil = performance.now() + durationMs;
           updateMotion();
-          setTimeout(() => { idleVariantAction = null; updateMotion(); }, 4100);
+          clearTimeout(idleVariantTimer);
+          idleVariantTimer = setTimeout(() => { idleVariantAction = null; updateMotion(); }, durationMs);
         }, 8000);
       }
       window.viewerConfig?.logError?.('all motions loaded');
