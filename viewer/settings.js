@@ -81,6 +81,9 @@ async function load() {
   pttKeys = window.PttKeys.normalizePttKeys(s.pttKeys, s.pttKey);
   renderPttKey();
   refreshWhisperStatus();
+  document.querySelectorAll('input[name="ollamaStartup"]').forEach((radio) => {
+    radio.checked = radio.value === (s.ollamaStartup || 'ask');
+  });
   $('model').value = s.model || '';
   $('temperature').value = s.temperature;
   $('temperature-value').textContent = Number(s.temperature).toFixed(2);
@@ -192,6 +195,7 @@ $('save').addEventListener('click', async () => {
     whisperModel: $('whisper-model').value,
     pttEnabled: $('ptt-enabled').checked,
     pttKeys,
+    ollamaStartup: document.querySelector('input[name="ollamaStartup"]:checked')?.value || 'ask',
     model: $('model').value,
     temperature: Number($('temperature').value),
     numCtx: Number($('num-ctx').value),

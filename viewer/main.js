@@ -14,7 +14,7 @@ const fileUrl = (f) => { try { return pathToFileURL(f).href; } catch { return 'f
 function showDialog(opts) {
   return new Promise((resolve) => {
     const win = new BrowserWindow({
-      width: 420, height: opts.detail ? 250 : 215,
+      width: 420, height: (opts.detail ? 250 : 215) + (opts.checkboxLabel ? 38 : 0),
       title: opts.title || '', autoHideMenuBar: true, alwaysOnTop: true,
       resizable: false, minimizable: false, maximizable: false,
       backgroundColor: '#fff7fa',
@@ -24,13 +24,17 @@ function showDialog(opts) {
       },
     });
     let done = false;
-    const finish = (response) => {
+    const finish = (response, checkboxChecked = false) => {
       if (done) return; done = true;
       ipcMain.removeListener('dialog:result', onResult);
       if (!win.isDestroyed()) win.close();
-      resolve({ response });
+      resolve({ response, checkboxChecked: !!checkboxChecked });
     };
-    const onResult = (e, index) => { if (e.sender === win.webContents) finish(index); };
+    const onResult = (e, result) => {
+      if (e.sender !== win.webContents) return;
+      if (result && typeof result === 'object') finish(result.index, result.checkboxChecked);
+      else finish(result);
+    };
     ipcMain.on('dialog:result', onResult);
     win.on('closed', () => finish(opts.cancelId ?? (opts.buttons || ['OK']).length - 1));
     win.loadFile(path.join(__dirname, 'dialog.html'), {
@@ -249,6 +253,8 @@ const DEFAULT_SETTINGS = {
   vroidClientSecret: '',
   vroidTokenEnc: '',
   vroidModelId: '',
+  // 'ask' (confirm at startup) | 'auto' (start Ollama) | 'never' (do not ask or start)
+  ollamaStartup: 'ask',
   ttsEnabled: true,
   ttsUrl: 'http://127.0.0.1:8088',
   ttsVoice: 'ref',
@@ -287,6 +293,7 @@ function loadSettings() {
   try {
     const raw = JSON.parse(fs.readFileSync(SETTINGS_PATH, 'utf8'));
     settings = { ...DEFAULT_SETTINGS, ...raw };
+    if (!['ask', 'auto', 'never'].includes(settings.ollamaStartup)) settings.ollamaStartup = 'ask';
     if (!Array.isArray(settings.games)) settings.games = [];
     // Migrate the legacy single right-modifier setting to the key list.
     settings.pttKeys = PttKeys.normalizePttKeys(
@@ -492,6 +499,7 @@ ipcMain.handle('settings:save', (_event, patch) => {
   if (Number.isFinite(patch?.perchSitOffset)) clean.perchSitOffset = Math.min(800, Math.max(-800, patch.perchSitOffset));
   if (Number.isFinite(patch?.perchLoungeOffset)) clean.perchLoungeOffset = Math.min(800, Math.max(-800, patch.perchLoungeOffset));
   if (typeof patch?.weatherPlace === 'string') clean.weatherPlace = patch.weatherPlace.trim();
+  if (['ask', 'auto', 'never'].includes(patch?.ollamaStartup)) clean.ollamaStartup = patch.ollamaStartup;
   if (typeof patch?.ttsEnabled === 'boolean') clean.ttsEnabled = patch.ttsEnabled;
   if (typeof patch?.ttsUrl === 'string' && patch.ttsUrl.trim()) clean.ttsUrl = patch.ttsUrl.trim().replace(/\/$/,'');
   if (typeof patch?.ttsVoice === 'string' && patch.ttsVoice.trim()) clean.ttsVoice = patch.ttsVoice.trim();
@@ -2031,8 +2039,7 @@ app.whenReady().then(() => {
       if (response === 0) shell.openExternal('https://github.com/giorno3247-lang/dear-vrm#readme');
     }
     try { await fetch('http://127.0.0.1:11434/api/tags'); } catch {
-      const { response } = await showDialog({ type: 'info', title: 'Ollama', message: 'Ollamaが起動していません。起動しますか？', buttons: ['起動する', 'しない'], defaultId: 0, cancelId: 1 });
-      if (response === 0) {
+      const launchOllama = () => {
         const candidates = [
           process.env.LOCALAPPDATA + '\\Programs\\Ollama\\ollama app.exe',
           process.env.ProgramFiles + '\\Ollama\\ollama app.exe',
@@ -2040,6 +2047,21 @@ app.whenReady().then(() => {
         ];
         const exe = candidates.find((c) => { try { return fs.existsSync(c); } catch { return false; } });
         if (exe) { try { require('child_process').spawn(exe, [], { detached: true, stdio: 'ignore', windowsHide: true }).unref(); } catch {} }
+      };
+      if (settings.ollamaStartup === 'auto') {
+        launchOllama();
+      } else if (settings.ollamaStartup !== 'never') {
+        const { response, checkboxChecked } = await showDialog({
+          type: 'info', title: 'Ollama',
+          message: 'Ollamaが起動していません。起動しますか？',
+          buttons: ['起動する', 'しない'], defaultId: 0, cancelId: 1,
+          checkboxLabel: '次回から確認しない（選んだ動作を自動で行う）',
+        });
+        if (checkboxChecked) {
+          settings.ollamaStartup = response === 0 ? 'auto' : 'never';
+          saveSettings();
+        }
+        if (response === 0) launchOllama();
       }
     }
     if (settings.ttsEnabled !== false) {

@@ -17,6 +17,8 @@
   #title { font-size: 13px; color: #b06a86; margin: 0 0 6px; font-weight: bold; }
   #message { margin: 0; font-size: 16px; }
   #detail { margin: 8px 0 0; font-size: 13px; color: #8a6a76; white-space: pre-wrap; }
+  #checkbox-row { margin-top: 14px; -webkit-app-region: no-drag; }
+  #checkbox-row label { display: inline-flex; align-items: center; gap: 7px; cursor: pointer; font-size: 13px; color: #7a4a5e; }
   #buttons { display: flex; gap: 10px; justify-content: flex-end; margin-top: 22px; -webkit-app-region: no-drag; }
   button {
     font: inherit; font-size: 14px; padding: 8px 22px; cursor: pointer;
@@ -31,6 +33,7 @@
 <p id="title"></p>
 <p id="message"></p>
 <p id="detail"></p>
+<div id="checkbox-row" hidden><label><input type="checkbox" id="checkbox"> <span id="checkbox-label"></span></label></div>
 <div id="buttons"></div>
 <script>
   const p = JSON.parse(new URLSearchParams(location.search).get('p') || '{}');
@@ -40,12 +43,19 @@
   const detail = document.getElementById('detail');
   detail.textContent = p.detail || '';
   if (!p.detail) detail.style.display = 'none';
+  const checkboxRow = document.getElementById('checkbox-row');
+  const checkbox = document.getElementById('checkbox');
+  if (p.checkboxLabel) {
+    checkboxRow.hidden = false;
+    document.getElementById('checkbox-label').textContent = p.checkboxLabel;
+    checkbox.checked = !!p.checkboxChecked;
+  }
   const box = document.getElementById('buttons');
   (p.buttons || ['OK']).forEach((label, i) => {
     const b = document.createElement('button');
     b.textContent = label;
     if (i === (p.defaultId || 0)) b.className = 'primary';
-    b.onclick = () => window.dialogApi.result(i);
+    b.onclick = () => window.dialogApi.result(i, checkbox.checked);
     box.appendChild(b);
     if (i === (p.defaultId || 0)) b.focus();
   });

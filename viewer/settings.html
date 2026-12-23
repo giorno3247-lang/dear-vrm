@@ -146,8 +146,14 @@
 </section>
 
 <section>
-  <h2>🧠 LLM</h2>
-  <label for="model">モデル（Ollama）</label>
+  <h2>🦙 Ollama</h2>
+  <label>Ollama起動設定</label>
+  <div class="radio-row">
+    <label><input type="radio" name="ollamaStartup" value="ask"> 起動時に確認する</label>
+    <label><input type="radio" name="ollamaStartup" value="auto"> 自動で起動する</label>
+    <label><input type="radio" name="ollamaStartup" value="never"> 確認せず起動しない</label>
+  </div>
+  <label for="model">モデル</label>
   <input type="text" id="model" list="model-list" autocomplete="off">
   <datalist id="model-list"></datalist>
   <label for="temperature">Temperature: <span id="temperature-value"></span></label>
