@@ -533,7 +533,15 @@ async function init() {
             return;
           }
           const variants = idleActions.slice(1);
-          idleVariantAction = variants[Math.floor(Math.random() * variants.length)];
+          // Yawn is picked half as often as each other variant
+          // (weight 0.5 against 1), so it stays an occasional gesture.
+          const weights = variants.map((a) => (a._isYawn ? 0.5 : 1));
+          let pick = Math.random() * weights.reduce((sum, w) => sum + w, 0);
+          idleVariantAction = variants[variants.length - 1];
+          for (let i = 0; i < variants.length; i++) {
+            pick -= weights[i];
+            if (pick < 0) { idleVariantAction = variants[i]; break; }
+          }
           const durationMs = clipMs(idleVariantAction);
           idleVariantUntil = performance.now() + durationMs;
           updateMotion();
