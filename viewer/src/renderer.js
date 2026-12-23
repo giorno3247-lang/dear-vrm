@@ -339,6 +339,47 @@ let hideActionMirrored = null;
 let perchMode = null;
 let perchBaseMode = null;
 let perchSwapTimer = null;
+// Motions that move the head/neck a lot (e.g. a yawn) fight the mouse
+// gaze tracking, so gaze eases off while they play. Detected from the
+// clip itself: max head/neck rotation change over the clip. Existing
+// motions keep head/neck still (variation ~0), a yawn moves ~7-10deg.
+let gazeFactor = 1;
+function tagAction(action, clip, url, vrm) {
+  if (!action || !clip) return action;
+  let base = '';
+  try { base = decodeURIComponent(new URL(url).pathname).split('/').pop() || ''; }
+  catch { base = String(url || '').split(/[\/]/).pop() || ''; }
+  const name = base.replace(/\.[^.]*$/, '').toLowerCase();
+  action._isYawn = name === 'idle03'
+    || /(^|\|)idle0?3$/i.test(clip.name || '');
+  let maxAngle = 0;
+  for (const boneName of ['head', 'neck']) {
+    const node = vrm?.humanoid?.getNormalizedBoneNode(boneName);
+    if (!node) continue;
+    const track = clip.tracks.find((t) => t.name === node.name + '.quaternion');
+    if (!track) continue;
+    const q0 = new THREE.Quaternion().fromArray(track.values, 0);
+    const q = new THREE.Quaternion();
+    for (let i = 0; i < track.values.length; i += 4) {
+      q.fromArray(track.values, i);
+      const angle = 2 * Math.acos(Math.min(1, Math.abs(q0.dot(q))));
+      if (angle > maxAngle) maxAngle = angle;
+    }
+  }
+  action._headNeckMaxAngle = maxAngle;
+  return action;
+}
+// Yawn expression envelope from clip progress: eyes close and the
+// mouth opens (aa) through the middle of Idle03, then release.
+function yawnAmount() {
+  const a = currentAction;
+  if (!a?._isYawn) return 0;
+  const duration = a.getClip?.().duration;
+  if (!Number.isFinite(duration) || duration <= 0) return 0;
+  const t = (a.time % duration) / duration;
+  const smooth = (x) => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
+  return smooth((t - 0.10) / 0.22) * (1 - smooth((t - 0.66) / 0.22));
+}
 window.viewerConfig?.onPerch?.((mode) => {
   perchMode = mode;
   const bar = document.getElementById('chatbar');
@@ -417,7 +458,7 @@ async function init() {
   if (motionUrl) {
     mixer = new THREE.AnimationMixer(vrm.scene);
     let clip; try { clip = await loadMixamoAnimation(motionUrl, vrm); } catch (e) { console.warn('Idle motion failed', e); }
-    idleAction = clip ? mixer.clipAction(clip) : null;
+    idleAction = clip ? tagAction(mixer.clipAction(clip), clip, motionUrl, vrm) : null;
     if (idleAction) { idleAction.setLoop(THREE.LoopRepeat, Infinity); idleAction.play(); }
     currentAction = idleAction;
     idleActions = [idleAction];
@@ -429,7 +470,7 @@ async function init() {
       if (!url) return;
       try {
         const c = await loadMixamoAnimation(url, vrm);
-        const a = mixer.clipAction(c);
+        const a = tagAction(mixer.clipAction(c), c, url, vrm);
         a.setLoop(THREE.LoopRepeat, Infinity);
         assign(a);
         onClip?.(c);
@@ -463,7 +504,7 @@ async function init() {
       loadAction(hideUrl, 'Perch', (a) => { hideAction = a; }, (c) => {
         // Peeking is authored leaning out of the right edge; the
         // left edge plays a mirrored copy instead of a second file.
-        hideActionMirrored = mixer.clipAction(mirrorAnimationClip(c, vrm));
+        hideActionMirrored = tagAction(mixer.clipAction(mirrorAnimationClip(c, vrm)), c, hideUrl, vrm);
         hideActionMirrored.setLoop(THREE.LoopRepeat, Infinity);
         perchLog(hideUrl)(c);
       }),
@@ -584,6 +625,11 @@ renderer.setAnimationLoop(() => {
     }
   } catch {}
   if (mixer) mixer.update(delta);
+  // Ease gaze tracking off while a head/neck-moving motion plays.
+  {
+    const suppress = (currentAction?._headNeckMaxAngle || 0) > 0.09; // ~5deg
+    gazeFactor += ((suppress ? 0 : 1) - gazeFactor) * 0.08;
+  }
   // Head turn toward cursor (on top of animation).
   try {
     const head = currentVrm?.humanoid?.getNormalizedBoneNode('head');
@@ -595,7 +641,7 @@ renderer.setAnimationLoop(() => {
       // Cursor NDC is scaled in main.js, so at the window edge
       // |x| is about 0.33 and |y| about 0.42.
       const yawGain = 0.45, pitchGain = 0.3;
-      const yaw = pointerNdc.x * yawGain, pitch = (isVrm0 ? 1 : -1) * pointerNdc.y * pitchGain;
+      const yaw = pointerNdc.x * yawGain * gazeFactor, pitch = (isVrm0 ? 1 : -1) * pointerNdc.y * pitchGain * gazeFactor;
       head.userData.gazeYaw = (head.userData.gazeYaw || 0) + (yaw - (head.userData.gazeYaw || 0)) * 0.15;
       head.userData.gazePitch = (head.userData.gazePitch || 0) + (pitch - (head.userData.gazePitch || 0)) * 0.15;
       head.rotation.y += head.userData.gazeYaw;
@@ -621,26 +667,28 @@ renderer.setAnimationLoop(() => {
         const hp = new THREE.Vector3();
         if (head) head.getWorldPosition(hp); else hp.set(0, 1.4, 0);
         const desired = pointerInWindow
-          ? new THREE.Vector3(hp.x + pointerNdc.x * 2.2, hp.y + pointerNdc.y * 1.4, hp.z + 2)
+          ? new THREE.Vector3(hp.x + pointerNdc.x * 2.2 * gazeFactor, hp.y + pointerNdc.y * 1.4 * gazeFactor, hp.z + 2)
           : new THREE.Vector3(hp.x, hp.y, hp.z + 2);
         lookTarget.position.lerp(desired, 0.12);
       }
     } catch {}
     // Lip sync: drive the 'aa' mouth shape from playback volume.
-    try { currentVrm.expressionManager?.setValue('aa', mouthLevel); } catch {}
+    // During a yawn (Idle03) the mouth opens with the motion instead.
+    const yawn = yawnAmount();
+    try { currentVrm.expressionManager?.setValue('aa', Math.max(mouthLevel, yawn * 0.9)); } catch {}
     // Blinking: brief blink every 2-5s.
     try {
       const nowMs = performance.now();
       if (nowMs > nextBlinkAt) { blinkUntil = nowMs + 140; nextBlinkAt = nowMs + 2000 + Math.random() * 3000; }
-      currentVrm.expressionManager?.setValue('blink', nowMs < blinkUntil ? 1 : 0);
+      currentVrm.expressionManager?.setValue('blink', Math.max(nowMs < blinkUntil ? 1 : 0, yawn));
       // Idle random expression every 6-12s, back to neutral after 2s.
-      if (!thinking && !draggingAvatar && nowMs > nextExpressionAt && nowMs >= expressionUntil) {
+      if (!thinking && !draggingAvatar && yawn < 0.3 && nowMs > nextExpressionAt && nowMs >= expressionUntil) {
         const pool = ['happy', 'relaxed', 'surprised'];
         setExpression(pool[Math.floor(Math.random() * pool.length)], 2000);
         nextExpressionAt = nowMs + 6000 + Math.random() * 6000;
       }
       for (const name of EXPRESSIONS) {
-        const target = (name === currentExpression && nowMs < expressionUntil) ? 0.8 : 0;
+        const target = (yawn < 0.3 && name === currentExpression && nowMs < expressionUntil) ? 0.8 : 0;
         const cur = currentVrm.expressionManager?.getValue?.(name) ?? 0;
         currentVrm.expressionManager?.setValue(name, cur + (target - cur) * 0.15);
       }
