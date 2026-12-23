@@ -511,6 +511,7 @@ ipcMain.handle('settings:save', (_event, patch) => {
     clean.pttKeys = [...PttKeys.LEGACY_PTT_KEYS[patch.pttKey]];
   }
   if (['auto', 'on', 'off'].includes(patch?.gameMode)) clean.gameMode = patch.gameMode;
+  if (['small', 'medium', 'large', 'xlarge'].includes(patch?.windowSize)) clean.windowSize = patch.windowSize;
   if (['top', 'bottom'].includes(patch?.bubblePosition)) clean.bubblePosition = patch.bubblePosition;
   if (['top', 'bottom'].includes(patch?.chatPosition)) clean.chatPosition = patch.chatPosition;
   if (Number.isFinite(patch?.vramThresholdOnGB)) clean.vramThresholdOnGB = Math.max(0, patch.vramThresholdOnGB);
@@ -1798,6 +1799,24 @@ async function confirmReset(kind) {
   win.webContents.send(full ? 'conversation:reset-full' : 'conversation:reset-summary');
 }
 
+function resetWindowPosition() {
+  if (!win) return;
+  const { workArea } = screen.getPrimaryDisplay();
+  const { width, height } = winSize();
+  const x = workArea.x + workArea.width - width - 16;
+  const y = workArea.y + workArea.height - height - 16;
+  exitPeek();
+  perchState = null;
+  perchTargetHwnd = null; perchTargetTitle = null; perchMissCount = 0;
+  perchTopDip = null; perchModeMain = null; perchAutoSuppress = null;
+  settings.windowPos = { x, y }; saveSettings();
+  win.setBounds({ x, y, width, height });
+  win.webContents.send('perch:state', null);
+}
+ipcMain.handle('window:reset-position', () => resetWindowPosition());
+ipcMain.handle('conversation:reset', (_event, kind) => confirmReset(kind === 'full' ? 'full' : 'summary'));
+ipcMain.handle('update:check', () => checkForUpdate(true));
+
 function statusLabel() {
   const mode = gameModeActive ? 'ゲームモード中' : '通常モード';
   const how = settings.gameMode === 'auto' ? '自動検知ON'
@@ -1917,23 +1936,7 @@ function rebuildTrayMenu() {
         click: () => applySettings({ windowSize: value }),
       })),
     },
-    {
-      label: 'ウィンドウ位置リセット',
-      click: () => {
-        if (!win) return;
-        const { workArea } = screen.getPrimaryDisplay();
-        const { width, height } = winSize();
-        const x = workArea.x + workArea.width - width - 16;
-        const y = workArea.y + workArea.height - height - 16;
-        exitPeek();
-        perchState = null;
-        perchTargetHwnd = null; perchTargetTitle = null; perchMissCount = 0;
-        perchTopDip = null; perchModeMain = null; perchAutoSuppress = null;
-        settings.windowPos = { x, y }; saveSettings();
-        win.setBounds({ x, y, width, height });
-        win.webContents.send('perch:state', null);
-      },
-    },
+    { label: 'ウィンドウ位置リセット', click: resetWindowPosition },
     { label: 'アップデート確認', click: () => checkForUpdate(true) },
     { type: 'separator' },
     {

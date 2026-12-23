@@ -101,6 +101,8 @@ async function load() {
   $('shadow').checked = s.shadow !== false;
   $('always-on-top').checked = s.alwaysOnTop !== false;
   $('muted').checked = !!s.muted;
+  $('chatbar-visible').checked = s.chatbarVisible !== false;
+  document.querySelectorAll('input[name="windowSize"]').forEach((r) => { r.checked = r.value === (s.windowSize || 'medium'); });
   $('font-path').value = s.fontPath || '';
   $('vroid-client-id').value = s.vroidClientId || '';
   $('vroid-client-secret').value = s.vroidClientSecret || '';
@@ -169,6 +171,10 @@ $('save-log').addEventListener('click', async () => {
     if (f) $('save-status').textContent = 'ログを保存しました: ' + f;
   } catch (e) { $('save-status').textContent = 'ログの保存に失敗しました: ' + e.message; }
 });
+$('check-update').addEventListener('click', () => window.viewerConfig.checkUpdate());
+$('reset-summary').addEventListener('click', () => window.viewerConfig.resetConversation('summary'));
+$('reset-full').addEventListener('click', () => window.viewerConfig.resetConversation('full'));
+$('reset-window-position').addEventListener('click', () => window.viewerConfig.resetWindowPosition());
 $('reload').addEventListener('click', load);
 $('save').addEventListener('click', async () => {
   const gameMode = document.querySelector('input[name="gameMode"]:checked')?.value || 'auto';
@@ -209,6 +215,8 @@ $('save').addEventListener('click', async () => {
     shadow: $('shadow').checked,
     alwaysOnTop: $('always-on-top').checked,
     muted: $('muted').checked,
+    chatbarVisible: $('chatbar-visible').checked,
+    windowSize: document.querySelector('input[name="windowSize"]:checked')?.value || 'medium',
     fontPath: $('font-path').value,
     vroidClientId: $('vroid-client-id').value,
     vroidClientSecret: $('vroid-client-secret').value,
