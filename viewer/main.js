@@ -2057,11 +2057,13 @@ app.whenReady().then(() => {
       const launchOllama = () => {
         const candidates = [
           process.env.LOCALAPPDATA + '\\Programs\\Ollama\\ollama app.exe',
+          process.env.LOCALAPPDATA + '\\Ollama\\ollama app.exe',
           process.env.ProgramFiles + '\\Ollama\\ollama app.exe',
           process.env['ProgramFiles(x86)'] + '\\Ollama\\ollama app.exe',
         ];
         const exe = candidates.find((c) => { try { return fs.existsSync(c); } catch { return false; } });
-        if (exe) { try { require('child_process').spawn(exe, [], { detached: true, stdio: 'ignore', windowsHide: true }).unref(); } catch {} }
+        // --hide starts Ollama in the tray without opening its window.
+        if (exe) { try { require('child_process').spawn(exe, ['--hide', '--fast-startup'], { detached: true, stdio: 'ignore', windowsHide: true }).unref(); } catch {} }
       };
       if (settings.ollamaStartup === 'auto') {
         launchOllama();
