@@ -196,8 +196,8 @@ Mixamo等から入手したFBX（Mixamoリグ準拠）や、Blenderで作成し�
 
 | ファイル名 | 用途 |
 |---|---|
-| `Idle01.fbx` | 待機モーション（基本、常時ループ。無い場合は `Idle.fbx`） |
-| `Idle02.fbx`〜`Idle10.fbx` | 待機バリエーション（置いた分だけ、時々ランダムに再生） |
+| `Idle01.fbx` | 待機モーション（基本。無い場合は `Idle.fbx`） |
+| `Idle02.fbx`〜`Idle10.fbx` | 待機バリエーション（Idle01を1〜3ループ再生したあと、置いた分からランダムに1つを1ループ再生） |
 | `Hanging.fbx` | ドラッグで持ち上げている間 |
 | `Thinking.fbx` | LLMが考えている間 |
 | `Greeting.fbx` | 挨拶への反応、ふれあい反応（Reaction系が無い場合） |

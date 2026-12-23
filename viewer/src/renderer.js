@@ -471,24 +471,38 @@ async function init() {
         (a) => reactionActions.push(a))),
     ]).then(() => {
       if (idleActions.length > 1) {
-        setInterval(() => {
-          if (draggingAvatar || thinking || perchMode || (reactionAction && performance.now() < reactionUntil)) return;
-          // A variant plays for a whole number of loops of its own
-          // clip (1-4, random), so a long motion is not cut off
-          // mid-pose and a short one is not stretched. While one is
-          // playing, later ticks must not restart or replace it.
-          if (idleVariantAction && performance.now() < idleVariantUntil) return;
+        // Idle01 plays 1-3 loops (random), then a variant
+        // (Idle02 onward) plays exactly 1 loop, and so on. Loop
+        // counts are based on each clip's own length, so a long
+        // motion is not cut off mid-pose.
+        const clipMs = (action) => {
+          const d = action?.getClip?.().duration;
+          return (Number.isFinite(d) && d > 0) ? d * 1000 : 4000;
+        };
+        const scheduleVariant = () => {
+          const loops = 1 + Math.floor(Math.random() * 3);
+          clearTimeout(idleVariantTimer);
+          idleVariantTimer = setTimeout(startVariant, clipMs(idleAction) * loops);
+        };
+        const startVariant = () => {
+          if (draggingAvatar || thinking || perchMode || (reactionAction && performance.now() < reactionUntil)) {
+            clearTimeout(idleVariantTimer);
+            idleVariantTimer = setTimeout(startVariant, 1000);
+            return;
+          }
           const variants = idleActions.slice(1);
           idleVariantAction = variants[Math.floor(Math.random() * variants.length)];
-          const loops = 1 + Math.floor(Math.random() * 4);
-          const clipDuration = idleVariantAction.getClip?.().duration;
-          const durationMs = (Number.isFinite(clipDuration) && clipDuration > 0)
-            ? clipDuration * loops * 1000 : 4000;
+          const durationMs = clipMs(idleVariantAction);
           idleVariantUntil = performance.now() + durationMs;
           updateMotion();
           clearTimeout(idleVariantTimer);
-          idleVariantTimer = setTimeout(() => { idleVariantAction = null; updateMotion(); }, durationMs);
-        }, 8000);
+          idleVariantTimer = setTimeout(() => {
+            idleVariantAction = null;
+            updateMotion();
+            scheduleVariant();
+          }, durationMs);
+        };
+        scheduleVariant();
       }
       window.viewerConfig?.logError?.('all motions loaded');
     });
