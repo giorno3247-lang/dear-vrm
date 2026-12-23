@@ -127,9 +127,9 @@ VRM Mateが待ちきなかったので、自作しました。
   - Irodori-TTS-Server（Dear VRMが接続するサーバー）：https://github.com/Aratako/Irodori-TTS-Server
   - 導入手順や参照音声の置き方は、各リポジトリのREADMEを参照してください。
 - サンプル参照音声 `ref.wav` を同梱しています（インストール先の `resources/voice/ref.wav`）。
-  - Irodori TTS サーバーの参照音声フォルダ（`voices/`）へコピーすると、デフォルトのボイス名 `ref` のまま使えます。
+  - Irodori TTS サーバーの参照音声フォルダ（`voices/`）へコピーすると、デフォルトの参照音声名 `ref` のまま使えます。
   - 自分の参照音声を使う場合は、そちらに置き換えてください。
-- 設定画面で変えられるのは、読み上げON/OFF・サーバーURL・ボイス名・seed です。
+- 設定画面で変えられるのは、読み上げON/OFF・サーバーURL・参照音声名（拡張子なし）・seed です。
 - モデルや参照音声など、サーバー側の設定はこのアプリからは変えられません。Irodori TTS のマニュアルを参照してください。
 - seed は音声合成のシード値です。同じ数字だと声の出方が安定し、変えると抑揚や雰囲気が少し変わります。
 - OpenAI互換の読み上げAPI（`/v1/audio/speech`）を持つサーバーなら、Irodori TTS以外でも接続できます。例：irodori-cpu（CPUのみで動作。WindowsではWSL2経由）。
