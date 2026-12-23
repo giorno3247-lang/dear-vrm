@@ -1795,6 +1795,18 @@ async function confirmReset(kind) {
     cancelId: 0,
   });
   if (response !== 1 || !win) return;
+  const { response: finalResponse } = await showDialog({
+    type: 'warning',
+    title: '会話リセット',
+    message: full ? '本当に完全初期化しますか？' : '本当にリセットしますか？',
+    detail: full
+      ? '要約も履歴も消えて、復元できません。'
+      : '履歴は消えます。要約だけが残ります。',
+    buttons: ['キャンセル', full ? '完全初期化する' : 'リセットする'],
+    defaultId: 0,
+    cancelId: 0,
+  });
+  if (finalResponse !== 1 || !win) return;
   if (!win.isVisible()) win.show();
   win.webContents.send(full ? 'conversation:reset-full' : 'conversation:reset-summary');
 }
