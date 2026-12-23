@@ -1503,6 +1503,7 @@ function createWindow() {
   // stays free for an ordinary variant without the yawn expression.
   const yawnMotionPath = path.join(motionsDir, 'Yawn.fbx');
   if (fs.existsSync(yawnMotionPath)) idleUrls.push(fileUrl(yawnMotionPath));
+  const gameModeMotionPath = path.join(motionsDir, 'GameMode.fbx');
   const reactionUrls = [];
   for (let i = 1; i <= 10; i++) {
     const f = path.join(motionsDir, 'Reaction' + String(i).padStart(2, '0') + '.fbx');
@@ -1520,6 +1521,7 @@ function createWindow() {
     sitting: fs.existsSync(sittingMotionPath) ? fileUrl(sittingMotionPath) : '',
     lying: fs.existsSync(lyingMotionPath) ? fileUrl(lyingMotionPath) : '',
     hide: fs.existsSync(hideMotionPath) ? fileUrl(hideMotionPath) : '',
+    gamemode: fs.existsSync(gameModeMotionPath) ? fileUrl(gameModeMotionPath) : '',
   });
   win.webContents.on('console-message', (_e, level, message) => { if (level >= 2) debugLog('console: ' + String(message).slice(0, 500)); });
   win.webContents.on('did-fail-load', (_e, code, desc, url) => debugLog('did-fail-load ' + code + ' ' + desc + ' ' + url));

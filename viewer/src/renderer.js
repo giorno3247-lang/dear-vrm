@@ -17,6 +17,7 @@ const reactionUrls = (params.get('reactions') || '').split('|').filter(Boolean);
 const sittingUrl = params.get('sitting');
 const lyingUrl = params.get('lying');
 const hideUrl = params.get('hide');
+const gameModeUrl = params.get('gamemode');
 const statusEl = document.getElementById('status');
 const setStatus = (text) => { statusEl.textContent = text; };
 
@@ -110,6 +111,7 @@ function updateMotion() {
   const desired = (draggingAvatar && hangingAction) ? hangingAction
     : (reactionAction && performance.now() < reactionUntil) ? reactionAction
     : (thinking && thinkingAction) ? thinkingAction
+    : (appSettings.gameModeActive && gameModeAction) ? gameModeAction
     : (perchMode === 'sit' && sittingAction) ? sittingAction
     : (perchMode === 'lounge' && lyingAction) ? lyingAction
     : (perchMode === 'hide-left' && hideActionMirrored) ? hideActionMirrored
@@ -336,6 +338,8 @@ let sittingAction = null;
 let lyingAction = null;
 let hideAction = null;
 let hideActionMirrored = null;
+let gameModeAction = null;
+let yawnAction = null;
 let perchMode = null;
 let perchBaseMode = null;
 let perchSwapTimer = null;
@@ -352,6 +356,8 @@ function tagAction(action, clip, url, vrm) {
   const name = base.replace(/\.[^.]*$/, '').toLowerCase();
   action._isYawn = name === 'yawn'
     || /(^|\|)yawn$/i.test(clip.name || '');
+  action._isGameMode = name === 'gamemode'
+    || /(^|\|)gamemode$/i.test(clip.name || '');
   let maxAngle = 0;
   for (const boneName of ['head', 'neck']) {
     const node = vrm?.humanoid?.getNormalizedBoneNode(boneName);
@@ -435,8 +441,24 @@ window.viewerConfig?.onSettingsChanged?.((s) => {
   applyShadow();
   applyFont();
   controls.enabled = !!s.cameraAdjust && !draggingAvatar;
-  if (s.gameModeActive && !wasGame) showBubble('ゲームモードです。静かにしていますね。');
-  if (!s.gameModeActive && wasGame) showBubble('通常モードに戻りました！');
+  if (s.gameModeActive && !wasGame) {
+    idleVariantAction = null;
+    idleVariantUntil = 0;
+    showBubble('ゲームモードです。静かにしていますね。');
+    updateMotion();
+  }
+  if (!s.gameModeActive && wasGame) {
+    showBubble('通常モードに戻りました！');
+    // Wake up with a yawn when game mode ends, if Yawn is available.
+    if (yawnAction) {
+      const d = yawnAction.getClip?.().duration;
+      idleVariantAction = yawnAction;
+      idleVariantUntil = performance.now() + ((Number.isFinite(d) && d > 0) ? d * 1000 : 4000);
+      clearTimeout(idleVariantTimer);
+      idleVariantTimer = setTimeout(() => { idleVariantAction = null; updateMotion(); }, Math.max(0, idleVariantUntil - performance.now()));
+    }
+    updateMotion();
+  }
 });
 const clock = new THREE.Clock();
 
@@ -495,9 +517,10 @@ async function init() {
     };
     Promise.all([
       ...idleUrls.slice(1).map((url) => loadAction(url, 'Idle variant',
-        (a) => idleActions.push(a))),
+        (a) => { idleActions.push(a); if (a._isYawn) yawnAction = a; })),
       loadAction(hangingUrl, 'Hanging', (a) => { hangingAction = a; }),
       loadAction(thinkingUrl, 'Thinking', (a) => { thinkingAction = a; }),
+      loadAction(gameModeUrl, 'GameMode', (a) => { gameModeAction = a; }),
       loadAction(wavingUrl, 'Reaction', (a) => { wavingAction = a; }),
       loadAction(bashfulUrl, 'Reaction', (a) => { bashfulAction = a; }),
       loadAction(sittingUrl, 'Perch', (a) => { sittingAction = a; }, perchLog(sittingUrl)),
@@ -527,9 +550,16 @@ async function init() {
           idleVariantTimer = setTimeout(startVariant, clipMs(idleAction) * loops);
         };
         const startVariant = () => {
-          if (draggingAvatar || thinking || perchMode || (reactionAction && performance.now() < reactionUntil)) {
+          if (draggingAvatar || thinking || perchMode || appSettings.gameModeActive || (reactionAction && performance.now() < reactionUntil)) {
             clearTimeout(idleVariantTimer);
             idleVariantTimer = setTimeout(startVariant, 1000);
+            return;
+          }
+          // A wake-up Yawn set on game-mode exit owns the variant slot
+          // until it finishes; do not replace it mid-loop.
+          if (idleVariantAction && performance.now() < idleVariantUntil) {
+            clearTimeout(idleVariantTimer);
+            idleVariantTimer = setTimeout(startVariant, Math.max(1000, idleVariantUntil - performance.now()));
             return;
           }
           const variants = idleActions.slice(1);
@@ -689,15 +719,15 @@ renderer.setAnimationLoop(() => {
     try {
       const nowMs = performance.now();
       if (nowMs > nextBlinkAt) { blinkUntil = nowMs + 140; nextBlinkAt = nowMs + 2000 + Math.random() * 3000; }
-      currentVrm.expressionManager?.setValue('blink', Math.max(nowMs < blinkUntil ? 1 : 0, yawn));
+      currentVrm.expressionManager?.setValue('blink', Math.max(nowMs < blinkUntil ? 1 : 0, yawn, currentAction?._isGameMode ? 1 : 0));
       // Idle random expression every 6-12s, back to neutral after 2s.
-      if (!thinking && !draggingAvatar && yawn < 0.3 && nowMs > nextExpressionAt && nowMs >= expressionUntil) {
+      if (!thinking && !draggingAvatar && yawn < 0.3 && !currentAction?._isGameMode && nowMs > nextExpressionAt && nowMs >= expressionUntil) {
         const pool = ['happy', 'relaxed', 'surprised'];
         setExpression(pool[Math.floor(Math.random() * pool.length)], 2000);
         nextExpressionAt = nowMs + 6000 + Math.random() * 6000;
       }
       for (const name of EXPRESSIONS) {
-        const target = (yawn < 0.3 && name === currentExpression && nowMs < expressionUntil) ? 0.8 : 0;
+        const target = (yawn < 0.3 && !currentAction?._isGameMode && name === currentExpression && nowMs < expressionUntil) ? 0.8 : 0;
         const cur = currentVrm.expressionManager?.getValue?.(name) ?? 0;
         currentVrm.expressionManager?.setValue(name, cur + (target - cur) * 0.15);
       }
