@@ -259,6 +259,9 @@ const DEFAULT_SETTINGS = {
   ttsUrl: 'http://127.0.0.1:8088',
   ttsVoice: 'ref',
   ttsSeed: 3,
+  ttsServerDir: '',
+  ttsAutoStart: false,
+  ttsAutoStop: false,
   whisperModel: 'base',
   pttEnabled: false,
   // KeyboardEvent.code list, e.g. ['ControlRight'] or ['AltLeft', 'KeyV'].
@@ -442,6 +445,55 @@ setInterval(() => {
   } catch {}
 }, 50);
 ipcMain.handle('settings:get', () => publicSettings());
+// Irodori server process launched by Dear VRM itself. Only this process
+// tree is eligible for auto-stop; a server the user started separately
+// is never stopped by Dear VRM.
+let irodoriProcess = null;
+function launchIrodoriServer() {
+  const dir = (settings.ttsServerDir || '').trim();
+  if (!dir) return false;
+  try {
+    if (!fs.existsSync(path.join(dir, 'pyproject.toml'))) return false;
+  } catch { return false; }
+  let host = '127.0.0.1';
+  let port = '8088';
+  try {
+    const url = new URL(settings.ttsUrl || 'http://127.0.0.1:8088');
+    if (!['127.0.0.1', 'localhost', '::1'].includes(url.hostname)) return false;
+    host = url.hostname === '::1' ? '127.0.0.1' : url.hostname;
+    port = url.port || '8088';
+  } catch { return false; }
+  const uvCandidates = [
+    process.env.USERPROFILE && path.join(process.env.USERPROFILE, '.local', 'bin', 'uv.exe'),
+    process.env.USERPROFILE && path.join(process.env.USERPROFILE, '.cargo', 'bin', 'uv.exe'),
+    process.env.LOCALAPPDATA && path.join(process.env.LOCALAPPDATA, 'Programs', 'uv', 'uv.exe'),
+  ].filter(Boolean);
+  const uv = uvCandidates.find((candidate) => { try { return fs.existsSync(candidate); } catch { return false; } }) || 'uv';
+  try {
+    irodoriProcess = require('child_process').spawn(
+      uv,
+      ['run', '--no-sync', 'python', '-m', 'irodori_openai_tts', '--host', host, '--port', port],
+      { cwd: dir, detached: false, stdio: 'ignore', windowsHide: true },
+    );
+    irodoriProcess.on('exit', () => { irodoriProcess = null; });
+    irodoriProcess.on('error', () => { irodoriProcess = null; });
+    irodoriProcess.unref();
+    return true;
+  } catch {
+    irodoriProcess = null;
+    return false;
+  }
+}
+function stopLaunchedIrodoriServer() {
+  if (!settings.ttsAutoStop || !irodoriProcess?.pid) return;
+  const pid = irodoriProcess.pid;
+  irodoriProcess = null;
+  if (process.platform === 'win32') {
+    try { execFile('taskkill', ['/PID', String(pid), '/T', '/F'], { windowsHide: true }, () => {}); } catch {}
+  } else {
+    try { process.kill(pid, 'SIGTERM'); } catch {}
+  }
+}
 function restartApp() { app.relaunch(); app.quit(); }
 // Explicit quit (tray / quick menu 終了): if a local Ollama is running,
 // offer to stop it too so it does not keep holding VRAM after Dear VRM
@@ -504,6 +556,9 @@ ipcMain.handle('settings:save', (_event, patch) => {
   if (typeof patch?.ttsUrl === 'string' && patch.ttsUrl.trim()) clean.ttsUrl = patch.ttsUrl.trim().replace(/\/$/,'');
   if (typeof patch?.ttsVoice === 'string' && patch.ttsVoice.trim()) clean.ttsVoice = patch.ttsVoice.trim();
   if (Number.isFinite(patch?.ttsSeed)) clean.ttsSeed = Math.round(patch.ttsSeed);
+  if (typeof patch?.ttsServerDir === 'string') clean.ttsServerDir = patch.ttsServerDir.trim();
+  if (typeof patch?.ttsAutoStart === 'boolean') clean.ttsAutoStart = patch.ttsAutoStart;
+  if (typeof patch?.ttsAutoStop === 'boolean') clean.ttsAutoStop = patch.ttsAutoStop;
   if (['tiny', 'base', 'small', 'medium', 'large'].includes(patch?.whisperModel)) clean.whisperModel = patch.whisperModel;
   if (typeof patch?.pttEnabled === 'boolean') clean.pttEnabled = patch.pttEnabled;
   if (Array.isArray(patch?.pttKeys)) clean.pttKeys = PttKeys.normalizePttKeys(patch.pttKeys);
@@ -879,6 +934,10 @@ ipcMain.on('avatar:quick-menu', async () => {
 ipcMain.handle('settings:pick-font', async () => {
   const r = await dialog.showOpenDialog({ title: 'フォントファイルを選ぶ', properties: ['openFile'], filters: [{ name: 'フォント', extensions: ['ttf', 'otf', 'woff', 'woff2'] }] });
   return r.canceled || !r.filePaths[0] ? null : r.filePaths[0];
+});
+ipcMain.handle('settings:pick-tts-server-dir', async () => {
+  const r = await dialog.showOpenDialog({ title: 'Irodori-TTS-Serverフォルダを選ぶ', properties: ['openDirectory'] });
+  return r.canceled ? null : r.filePaths[0];
 });
 ipcMain.handle('models:list', async () => {
   try {
@@ -2083,7 +2142,16 @@ app.whenReady().then(() => {
     }
     if (settings.ttsEnabled !== false) {
       try { await fetch((settings.ttsUrl || 'http://127.0.0.1:8088') + '/v1/models'); } catch {
-        await showDialog({ type: 'info', title: 'Irodori TTS', message: 'Irodori TTSが起動していません。必要に応じて起動してください。', buttons: ['OK'] });
+        const launched = settings.ttsAutoStart && launchIrodoriServer();
+        if (!launched) {
+          await showDialog({
+            type: 'info', title: 'Irodori TTS',
+            message: settings.ttsAutoStart
+              ? 'Irodori TTSを自動起動できませんでした。設定画面のフォルダを確認してください。'
+              : 'Irodori TTSが起動していません。必要に応じて起動してください。',
+            buttons: ['OK'],
+          });
+        }
       }
     }
   })();
@@ -2091,6 +2159,7 @@ app.whenReady().then(() => {
 // Tray app: closing the settings window must not quit; 終了 is in the tray.
 app.on('window-all-closed', () => {});
 app.on('before-quit', () => {
+  stopLaunchedIrodoriServer();
   if (gamePollTimer) clearInterval(gamePollTimer);
   if (pttHook) { try { pttHook.stop(); } catch {} pttHook = null; }
 });

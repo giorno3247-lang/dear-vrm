@@ -76,6 +76,9 @@ async function load() {
   $('tts-url').value = s.ttsUrl || '';
   $('tts-voice').value = s.ttsVoice || '';
   $('tts-seed').value = s.ttsSeed ?? 3;
+  $('tts-server-dir').value = s.ttsServerDir || '';
+  $('tts-auto-start').checked = !!s.ttsAutoStart;
+  $('tts-auto-stop').checked = !!s.ttsAutoStop;
   $('whisper-model').value = s.whisperModel || 'base';
   $('ptt-enabled').checked = !!s.pttEnabled;
   pttKeys = window.PttKeys.normalizePttKeys(s.pttKeys, s.pttKey);
@@ -158,6 +161,7 @@ $('game-pick').addEventListener('click', async () => {
 });
 $('font-pick').addEventListener('click', async () => { const f = await window.viewerConfig.pickFont(); if (f) $('font-path').value = f; });
 $('vrm-pick').addEventListener('click', async () => { const f = await window.viewerConfig.pickVrm(); if (f) $('vrm-path').value = f; });
+$('tts-server-dir-pick').addEventListener('click', async () => { const f = await window.viewerConfig.pickTtsServerDir(); if (f) $('tts-server-dir').value = f; });
 $('prompt-reset').addEventListener('click', () => {
   $('system-prompt').value = defaultSystemPrompt;
 });
@@ -198,6 +202,9 @@ $('save').addEventListener('click', async () => {
     ttsUrl: $('tts-url').value,
     ttsVoice: $('tts-voice').value,
     ttsSeed: Number($('tts-seed').value),
+    ttsServerDir: $('tts-server-dir').value,
+    ttsAutoStart: $('tts-auto-start').checked,
+    ttsAutoStop: $('tts-auto-stop').checked,
     whisperModel: $('whisper-model').value,
     pttEnabled: $('ptt-enabled').checked,
     pttKeys,

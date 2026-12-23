@@ -180,6 +180,13 @@
   <input type="text" id="tts-voice" placeholder="ref">
   <label for="tts-seed">seed</label>
   <input type="number" id="tts-seed" step="1">
+  <label for="tts-server-dir">Irodori-TTS-Serverフォルダ</label>
+  <div class="row">
+    <input type="text" id="tts-server-dir" placeholder="未設定">
+    <button type="button" id="tts-server-dir-pick">選択</button>
+  </div>
+  <div class="check-row"><label><input type="checkbox" id="tts-auto-start"> Dear VRM起動時に一緒に起動する</label></div>
+  <div class="check-row"><label><input type="checkbox" id="tts-auto-stop"> Dear VRM終了時に自動で終了する</label></div>
   <p class="hint">返事を声で読み上げる設定です。別途 Irodori TTS サーバーが必要です（未起動でも会話は使えますが、声は出ません）。</p>
 </section>
 

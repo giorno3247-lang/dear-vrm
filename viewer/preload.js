@@ -33,6 +33,7 @@ contextBridge.exposeInMainWorld('viewerConfig', {
   getSettings: () => ipcRenderer.invoke('settings:get'),
   saveSettings: (patch) => ipcRenderer.invoke('settings:save', patch),
   pickFont: () => ipcRenderer.invoke('settings:pick-font'),
+  pickTtsServerDir: () => ipcRenderer.invoke('settings:pick-tts-server-dir'),
   openFolder: (kind) => ipcRenderer.invoke('settings:open-folder', kind),
   saveLog: () => ipcRenderer.invoke('settings:save-log'),
   openReadme: () => ipcRenderer.invoke('settings:open-readme'),
