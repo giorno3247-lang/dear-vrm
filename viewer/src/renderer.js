@@ -369,16 +369,17 @@ function tagAction(action, clip, url, vrm) {
   action._headNeckMaxAngle = maxAngle;
   return action;
 }
-// Yawn expression envelope from clip progress: eyes close and the
-// mouth opens (aa) through the middle of Idle03, then release.
+// Yawn expression from clip progress: eyes close and the mouth
+// opens (aa) through the middle of Idle03, then release. Binary
+// 0/1 only (no in-between shape-key values): on from 1/6 to 5/6
+// of the clip, matching the motion's rise and settle keyframes.
 function yawnAmount() {
   const a = currentAction;
   if (!a?._isYawn) return 0;
   const duration = a.getClip?.().duration;
   if (!Number.isFinite(duration) || duration <= 0) return 0;
   const t = (a.time % duration) / duration;
-  const smooth = (x) => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
-  return smooth((t - 0.10) / 0.22) * (1 - smooth((t - 0.66) / 0.22));
+  return t >= 1 / 6 && t < 5 / 6 ? 1 : 0;
 }
 window.viewerConfig?.onPerch?.((mode) => {
   perchMode = mode;
@@ -675,7 +676,7 @@ renderer.setAnimationLoop(() => {
     // Lip sync: drive the 'aa' mouth shape from playback volume.
     // During a yawn (Idle03) the mouth opens with the motion instead.
     const yawn = yawnAmount();
-    try { currentVrm.expressionManager?.setValue('aa', Math.max(mouthLevel, yawn * 0.9)); } catch {}
+    try { currentVrm.expressionManager?.setValue('aa', Math.max(mouthLevel, yawn)); } catch {}
     // Blinking: brief blink every 2-5s.
     try {
       const nowMs = performance.now();
