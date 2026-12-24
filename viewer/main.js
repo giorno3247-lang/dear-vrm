@@ -150,7 +150,7 @@ ipcMain.handle('startup:set', (_e, enabled) => {
   if (app.isPackaged) app.setLoginItemSettings({ openAtLogin: !!enabled, path: process.execPath });
   return { supported: app.isPackaged, registered: app.isPackaged && app.getLoginItemSettings().openAtLogin };
 });
-ipcMain.handle('settings:open-readme', () => shell.openExternal('https://github.com/giorno3247-lang/dear-vrm#readme'));
+ipcMain.handle('settings:open-readme', () => shell.openExternal('https://github.com/giorno3247/dear-vrm#readme'));
 ipcMain.handle('credits:open-licenses', async () => {
   // Packaged: extraResources puts it in the install folder.
   // Dev: it lives next to main.js in the repo.
@@ -2059,7 +2059,7 @@ function createTray() {
 
 async function checkForUpdate(manual) {
   try {
-    const res = await fetch('https://api.github.com/repos/giorno3247-lang/dear-vrm/releases/latest', { headers: { 'User-Agent': 'dear-vrm' } });
+    const res = await fetch('https://api.github.com/repos/giorno3247/dear-vrm/releases/latest', { headers: { 'User-Agent': 'dear-vrm' } });
     if (!res.ok) return;
     const data = await res.json();
     const latest = String(data.tag_name || '').replace(/^v/, '');
@@ -2110,7 +2110,7 @@ app.whenReady().then(() => {
     if (!settings.welcomeShown) {
       settings.welcomeShown = true; saveSettings();
       const { response } = await showDialog({ type: 'info', title: 'Dear VRM', message: 'Dear VRMへようこそ。\n使い方やモーションの置き方はREADMEにまとめています。', buttons: ['READMEを開く', '閉じる'], defaultId: 0, cancelId: 1 });
-      if (response === 0) shell.openExternal('https://github.com/giorno3247-lang/dear-vrm#readme');
+      if (response === 0) shell.openExternal('https://github.com/giorno3247/dear-vrm#readme');
     }
     try { await fetch('http://127.0.0.1:11434/api/tags'); } catch {
       const launchOllama = () => {

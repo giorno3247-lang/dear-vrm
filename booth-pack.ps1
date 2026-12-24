@@ -2,7 +2,7 @@
 # GitHub Releasesから最新版インストーラーを取得し、
 # 通常版zipと開発者応援版zip（感謝の手紙入り）を作ります。
 $ErrorActionPreference = 'Stop'
-$repo = 'giorno3247-lang/dear-vrm'
+$repo = 'giorno3247/dear-vrm'
 $outDir = Join-Path $PSScriptRoot 'booth'
 New-Item -ItemType Directory -Force -Path $outDir | Out-Null
 

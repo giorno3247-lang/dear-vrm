@@ -20,7 +20,7 @@ VRM Mateが待ちきなかったので、自作しました。
 
 ## クイックスタート
 
-1. [Releases](https://github.com/giorno3247-lang/dear-vrm/releases) からインストーラーをダウンロードして実行します
+1. [Releases](https://github.com/giorno3247/dear-vrm/releases) からインストーラーをダウンロードして実行します
 2. VRMモデルを選びます
    - ファイルから：右クリックのクイックメニュー「VRMモデル変更」で .vrm ファイルを選択
    - VRoid Hubから：設定画面「VRoid Hub連携」でpixiv IDでログインして選択
@@ -247,7 +247,7 @@ Mixamo等から入手したFBX（Mixamoリグ準拠）や、Blenderで作成し�
 
 ## 不具合報告・要望
 
-- [GitHub Issues](https://github.com/giorno3247-lang/dear-vrm/issues) で受け付けています（GitHubアカウントが必要です）。
+- [GitHub Issues](https://github.com/giorno3247/dear-vrm/issues) で受け付けています（GitHubアカウントが必要です）。
 - BOOTHから入手した方は、BOOTHのメッセージでも受け付けます。
 - 報告の際は、バージョンと起きたことを書いてください。よろしければログファイルもお願いします。（バージョンはアプリのクレジット画面、ログファイルは設定画面の「ログファイルを保存」から）
 
